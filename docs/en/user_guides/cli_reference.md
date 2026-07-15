@@ -130,13 +130,13 @@ Arguments are identical to `tools/train.py`. Uses a custom training loop (not MM
 
 ### tools/train_vitad_exact_order.py
 
-ViTAD training with official per-epoch sample ordering.
+ViTAD replay with a user-supplied, verified per-epoch sample order.
 
 ```bash
-python tools/train_vitad_exact_order.py <config> [--work-dir DIR] [--resume] [--cpu] [--cfg-options KEY=VAL ...]
+python tools/train_vitad_exact_order.py <config> --order-file ORDER.json [--work-dir DIR] [--resume] [--cpu] [--cfg-options KEY=VAL ...]
 ```
 
-Arguments are identical to `tools/train.py`. Dumps the official sample order to JSON and uses a `PerEpochOrderSampler`. See [Training and Testing](train_test.md#tools-train_vitad_exact_order-py----vitad-official-sample-order) for details.
+BaoIAD does not generate or distribute the official order artifact. The script exits with an error when the verified JSON is absent, then replays the supplied file through `PerEpochOrderSampler`. See [Training and Testing](train_test.md#tools-train_vitad_exact_order-py----vitad-verified-sample-order-replay) for details.
 
 ## Utility Scripts
 
@@ -165,7 +165,7 @@ Sets the following environment variables:
 | `BAOIAD_DATA_ROOT` | `<repo>/data` | Root directory for datasets. |
 | `HF_HOME` | `~/.cache/huggingface` | HuggingFace cache directory. |
 | `TORCH_HOME` | `~/.cache/torch` | PyTorch model cache directory. |
-| `BAOIAD_USE_MIRROR` | unset | Set to `1` to use HuggingFace mirror. |
+| `HF_ENDPOINT` | unset | Optional user-selected endpoint. `tools/env.sh` does not set or rewrite it. |
 | `BAOIAD_CACHE_DIR` | unset | Custom cache directory for model weights. |
 
 Override variables by setting them before sourcing:
@@ -174,23 +174,3 @@ Override variables by setting them before sourcing:
 export BAOIAD_DATA_ROOT=/data/datasets
 source tools/env.sh
 ```
-
-### tools/smoke_test_gpu.sh
-
-Quick validation that all 37 method configs exist and are discoverable.
-
-```bash
-bash tools/smoke_test_gpu.sh [method1 method2 ...]
-```
-
-Without arguments, tests all 37 methods. With arguments, tests only the named methods. Outputs `ok` for each method that has a discoverable config, exits on first failure.
-
-### tools/smoke_test_remaining.sh
-
-Validates configs for the remaining methods not yet tested, using the same inventory-based discovery.
-
-```bash
-bash tools/smoke_test_remaining.sh
-```
-
-No arguments. Checks that each method has a discoverable config file. Writes a summary to `runs/smoke_test_summary.txt`.

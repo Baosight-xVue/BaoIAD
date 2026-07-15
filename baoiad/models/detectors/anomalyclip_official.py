@@ -24,6 +24,7 @@ from typing import Iterable, List, Optional, Sequence, Tuple
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from baoiad.checkpoint import load_checkpoint as load_baoiad_checkpoint
 from baoiad.models.base_ad_model import VisionLanguageADModel
 
 from baoiad.models.predict_utils import build_predict_results
@@ -176,6 +177,16 @@ class AnomalyCLIPOfficialDetector(VisionLanguageADModel):
         anomalyclip_lib, prompt_cls, focal_cls, dice_cls = self._import_reference()
         self._anomalyclip_lib = anomalyclip_lib
 
+        from baoiad.runtime import is_offline_mode, require_network
+
+        if is_offline_mode():
+            load_globals = getattr(anomalyclip_lib.load, '__globals__', {})
+            model_url = load_globals.get('_MODELS', {}).get(self.clip_model)
+            download_root = os.path.expanduser(self.download_root or '~/.cache/clip')
+            cached_model = os.path.join(download_root, os.path.basename(model_url)) if model_url else None
+            if not cached_model or not os.path.isfile(cached_model):
+                require_network('download AnomalyCLIP backbone weights', url=model_url)
+
         design_details = {
             'Prompt_length': self.prompt_length,
             'learnabel_text_embedding_depth': self.prompt_depth,
@@ -288,11 +299,8 @@ class AnomalyCLIPOfficialDetector(VisionLanguageADModel):
             visual.input_resolution = image_size
 
     def _load_prompt_checkpoint(self, checkpoint_path: str) -> None:
-        checkpoint = torch.load(
-            checkpoint_path,
-            map_location='cpu',
-            weights_only=False,
-        )
+        checkpoint = load_baoiad_checkpoint(
+            checkpoint_path, map_location='cpu')
         state_dict = checkpoint.get('prompt_learner', checkpoint)
         self.prompt_learner.load_state_dict(state_dict, strict=True)
 

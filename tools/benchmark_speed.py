@@ -23,11 +23,13 @@ from torchvision import transforms
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-os.environ.setdefault('HF_HUB_OFFLINE', '1')
 
-import baoiad  # noqa: F401 — trigger registry
-from mmengine.config import Config
-from baoiad.registry import MODELS
+from baoiad import register_all_modules  # noqa: E402
+
+register_all_modules()
+from mmengine.config import Config  # noqa: E402
+from baoiad.config import apply_data_root_overrides  # noqa: E402
+from baoiad.registry import MODELS  # noqa: E402
 
 MVTEC_CATEGORIES = [
     'bottle', 'cable', 'capsule', 'carpet', 'grid',
@@ -51,7 +53,7 @@ def find_config(method):
     config_dir = os.path.join(ROOT, 'configs', method)
     if not os.path.isdir(config_dir):
         return None
-    for pat in [f'*mvtec_strict*.py', f'*mvtec*.py']:
+    for pat in ['*mvtec_strict*.py', '*mvtec*.py']:
         matches = [m for m in glob.glob(os.path.join(config_dir, pat))
                    if '__pycache__' not in m]
         if matches:
@@ -211,6 +213,7 @@ def benchmark_one(method, data_root, device, warmup=10, runs=100):
     print(f"[BENCH] {method}  ({os.path.basename(cfg_path)})")
 
     cfg = Config.fromfile(cfg_path)
+    apply_data_root_overrides(cfg)
     img_size = get_img_size(cfg)
     model_type = cfg.get('model', {}).get('type', '')
     is_vl = model_type in VL_MODEL_TYPES
@@ -285,6 +288,20 @@ def benchmark_one(method, data_root, device, warmup=10, runs=100):
     return result
 
 
+def _benchmark_methods(methods, data_root, device, warmup, runs):
+    """Run each method while the caller owns checkpoint policy scope."""
+    results = []
+    for method in methods:
+        try:
+            result = benchmark_one(method, data_root, device, warmup, runs)
+            if result:
+                results.append(result)
+        except Exception as exc:
+            print(f"  [ERROR] {method}: {exc}")
+            traceback.print_exc()
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description='Benchmark BaoIAD inference speed')
     parser.add_argument('--methods', required=True, help='Comma-separated method names')
@@ -293,20 +310,31 @@ def main():
     parser.add_argument('--output', required=True)
     parser.add_argument('--warmup', type=int, default=10)
     parser.add_argument('--runs', type=int, default=100)
+    parser.add_argument(
+        '--offline',
+        action='store_true',
+        help='Disable model-hub and BaoIAD-managed downloads for this process.',
+    )
+    parser.add_argument(
+        '--trusted-checkpoint',
+        action='store_true',
+        help='Allow legacy pickle checkpoints from a verified source (can execute code).',
+    )
     args = parser.parse_args()
+
+    from baoiad.runtime import configure_offline_mode
+
+    configure_offline_mode(args.offline)
 
     device = torch.device(f'cuda:{args.gpu}')
     methods = [m.strip() for m in args.methods.split(',') if m.strip()]
 
-    results = []
-    for method in methods:
-        try:
-            r = benchmark_one(method, args.data_root, device, args.warmup, args.runs)
-            if r:
-                results.append(r)
-        except Exception as e:
-            print(f"  [ERROR] {method}: {e}")
-            traceback.print_exc()
+    from baoiad.checkpoint import checkpoint_loading_policy
+
+    with checkpoint_loading_policy(args.trusted_checkpoint):
+        results = _benchmark_methods(
+            methods, args.data_root, device, args.warmup, args.runs
+        )
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     with open(args.output, 'w') as f:

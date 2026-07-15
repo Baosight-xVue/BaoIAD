@@ -5,37 +5,35 @@
 </p>
 
 <p align="center">
-  <a href="https://baoiad.readthedocs.io/en/latest/"><img src="https://img.shields.io/badge/docs-latest-blue" alt="docs"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="license"></a>
-  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.9%2B-blue" alt="python"></a>
-  <a href="https://pytorch.org/"><img src="https://img.shields.io/badge/pytorch-2.0%2B-orange" alt="pytorch"></a>
-  <a href="docs/alignment/README.md"><img src="https://img.shields.io/badge/methods-37-purple" alt="methods"></a>
-  <a href="https://github.com/ChenjieXu/BaoIAD"><img src="https://img.shields.io/badge/NeurIPS%202026-Under%20E%26D%20Review-red" alt="NeurIPS 2026 under review"></a>
-</p>
-
-<p align="center">
   English | <a href="README_zh-CN.md">简体中文</a>
 </p>
 
-> **📢 BaoIAD is currently under NeurIPS 2026 Evaluations and Datasets review.**
-
 <p align="center">
-  <a href="https://baoiad.readthedocs.io/en/latest/">📘 Documentation</a> |
-  <a href="docs/en/get_started.md">🛠️ Installation</a> |
-  <a href="docs/en/user_guides/train_test.md">🚀 Train & Test</a> |
-  <a href="docs/en/model_zoo.md">📚 Model Zoo</a> |
-  <a href="docs/alignment/README.md">🧭 Alignment Evidence</a>
+  <a href="https://baoiad.readthedocs.io/en/latest/"><img src="https://img.shields.io/badge/docs-latest-blue" alt="documentation"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="Apache 2.0 license"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10 or newer"></a>
+  <a href="https://pytorch.org/"><img src="https://img.shields.io/badge/pytorch-2.0%2B-orange" alt="PyTorch 2.0 or newer"></a>
+  <a href="docs/alignment/README.md"><img src="https://img.shields.io/badge/methods-37-purple" alt="37 methods"></a>
 </p>
 
-## Introduction
+BaoIAD is an MMEngine-based industrial anomaly detection benchmark with 37 repository-local method integrations across 9 families.
 
-BaoIAD is a unified industrial anomaly detection (IAD) benchmark and toolbox built on [MMEngine](https://github.com/open-mmlab/mmengine). It provides config-driven training, testing, benchmarking, and repository-local strict-alignment evidence for commonly used IAD methods.
+<p align="center">
+  <a href="docs/en/get_started.md">🛠️ Installation</a> |
+  <a href="#getting-started">🚀 Getting Started</a> |
+  <a href="docs/en/model_zoo.md">📚 Model Zoo</a> |
+  <a href="https://baoiad.readthedocs.io/en/latest/">📘 Documentation</a> |
+  <a href="#contributing">🤝 Contributing</a> |
+  <a href="#citation">📝 Citation</a>
+</p>
 
-Major features:
+## Capabilities
 
-- **Config-driven methods**: each method has a dedicated `configs/<method>/README.md` with runnable config entry points.
+BaoIAD provides config-driven training, testing, benchmarking, and repository-local implementation provenance and reproducibility notes for commonly used IAD methods.
+
+- **Config-driven methods**: each method has a dedicated `configs/<method>/README.md` with its configuration entry points and method-specific notes.
 - **Grouped model zoo**: methods are organized by modeling family so users can find related baselines quickly.
-- **Strict-alignment evidence**: [`docs/alignment/`](docs/alignment/) preserves per-method reference freezes, implementation checks, behavior probes, and archived benchmark stop-lines.
+- **Method-level records**: [`docs/alignment/`](docs/alignment/) preserves reference freezes, implementation checks, behavior probes, known gaps, and historical validation records where available.
 - **Unified benchmark tooling**: `tools/train.py`, `tools/test.py`, and `tools/benchmark.py` share the same config conventions.
 
 ## Architecture
@@ -46,7 +44,7 @@ Major features:
 
 ## Method Families
 
-BaoIAD keeps 37 methods in 9 families. Method names link to config READMEs, and `evidence` links point to repository-local alignment records. The same grouped overview is also available in the [Model Zoo](docs/en/model_zoo.md).
+BaoIAD keeps 37 method integrations in 9 families. Method names link to config READMEs, and `evidence` links point to repository-local provenance and reproducibility records whose validation depth is defined by the method-status manifest. The same grouped overview is also available in the [Model Zoo](docs/en/model_zoo.md).
 
 | **Self-supervised synthesis** | **Reconstruction / ViT** | **Discriminative** |
 | --- | --- | --- |
@@ -60,20 +58,27 @@ BaoIAD keeps 37 methods in 9 families. Method names link to config READMEs, and 
 | --- | --- | --- |
 | [PatchCore](configs/patchcore/README.md) (CVPR'2022; [evidence](docs/alignment/patchcore.md))<br>[PaDiM](configs/padim/README.md) (ICPR'2021; [evidence](docs/alignment/padim.md))<br>[DFM](configs/dfm/README.md) (ICPR'2021; [evidence](docs/alignment/dfm.md))<br>[DFKDE](configs/dfkde/README.md) (Anomalib / ICIP'2022; [evidence](docs/alignment/dfkde.md)) | [MuSc](configs/musc/README.md) (ICLR'2024; [evidence](docs/alignment/musc.md))<br>[AACLIP](configs/aaclip/README.md) (CVPR'2025; [evidence](docs/alignment/aaclip.md))<br>[AnoVL](configs/anovl/README.md) (arXiv'2023; [evidence](docs/alignment/anovl.md))<br>[AnomalyCLIP](configs/anomalyclip/README.md) (ICLR'2024; [evidence](docs/alignment/anomalyclip.md))<br>[WinCLIP](configs/winclip/README.md) (CVPR'2023; [evidence](docs/alignment/winclip.md))<br>[AdaCLIP](configs/adaclip/README.md) (ECCV'2024; [evidence](docs/alignment/adaclip.md))<br>[SAA+](configs/saaplus/README.md) (arXiv'2023; [evidence](docs/alignment/saaplus.md)) | [AnomalyDINO](configs/anomalydino/README.md) (WACV'2025; [evidence](docs/alignment/anomalydino.md))<br>[RegAD](configs/regad/README.md) (ECCV'2022; [evidence](docs/alignment/regad.md)) |
 
-## Supported Datasets
+## Dataset Configurations
 
-| Dataset | Categories | Config |
-|---------|-----------:|--------|
+The table counts BaoIAD **object entries** exposed by each dataset adapter. An
+object entry is a benchmark object/category selectable through the adapter; a
+**defect type** is an anomaly label within an object and is not counted here;
+and a **base config** is the adapter-level configuration file, not one config
+per object. See the [Dataset Zoo](docs/en/dataset_zoo.md) for the dataset-specific
+taxonomy and preparation contract.
+
+| Dataset | BaoIAD object entries | Base config |
+|---------|----------------------:|-------------|
 | MVTec AD | 15 | `configs/_base_/datasets/mvtec_ad.py` |
 | VisA | 12 | `configs/_base_/datasets/visa.py` |
 | BTech | 3 | `configs/_base_/datasets/btech.py` |
 | MVTec 3D AD | 10 | `configs/_base_/datasets/mvtec_3d_ad.py` |
 | MVTec LOCO | 5 | `configs/_base_/datasets/mvtec_loco_ad.py` |
 | MPDD | 6 | `configs/_base_/datasets/mpdd.py` |
-| MVTec AD 2 | 16 | `configs/_base_/datasets/mvtec_ad2.py` |
-| Kolektor | 3 | `configs/_base_/datasets/kolektor.py` |
-| VAD | 6 | `configs/_base_/datasets/vad.py` |
-| RealIAD | — | `configs/_base_/datasets/realiad.py` |
+| MVTec AD 2 | 8 | `configs/_base_/datasets/mvtec_ad2.py` |
+| Kolektor | 1 (adapter) | `configs/_base_/datasets/kolektor.py` |
+| VAD | 1 (adapter) | `configs/_base_/datasets/vad.py` |
+| RealIAD | 30 | `configs/_base_/datasets/realiad.py` |
 
 ## Evaluation Metrics
 
@@ -89,7 +94,7 @@ Please refer to [Installation](docs/en/get_started.md) for detailed instructions
 conda create -n baoiad python=3.10 -y && conda activate baoiad
 
 # Install BaoIAD
-git clone https://github.com/ChenjieXu/BaoIAD.git
+git clone https://github.com/Baosight-xVue/BaoIAD.git
 cd BaoIAD
 pip install -e .
 
@@ -135,9 +140,7 @@ python tools/test.py <config> <checkpoint> \
 ```
 
 <div align="center">
-<img src="resources/vis_examples/anomaly_detection_results.png" width="100%" alt="Anomaly detection visualization">
-
-*Examples: PatchCore, PaDiM, and SPADE (WideResNet-50) on MVTec AD.*
+  <img src="resources/vis_examples/anomaly_detection_results.png" width="100%" alt="Anomaly detection visualization">
 </div>
 
 ## Documentation Map
@@ -145,7 +148,7 @@ python tools/test.py <config> <checkpoint> \
 - [English docs](docs/en/index.rst)
 - [Chinese docs](docs/zh_cn/index.rst)
 - [Model zoo](docs/en/model_zoo.md)
-- [Alignment evidence](docs/alignment/README.md)
+- [Implementation provenance and reproducibility notes](docs/alignment/README.md)
 
 ## Validation
 
@@ -162,22 +165,19 @@ Contributions, issue reports, and reproducibility fixes are welcome. Please open
 
 ## Citation
 
-If you use this toolbox or benchmark in your research, please cite this GitHub repository.
+If you use this toolbox or benchmark in your research, please cite this GitHub repository. The DOI below is the verified Zenodo concept DOI for all BaoIAD versions. The version-specific DOI for v1.1.0 will be added after the release archive is published.
 
 ```bibtex
 @software{xu2026baoiad,
   title        = {BaoIAD: Towards Trustworthy and Reproducible Benchmarking for Industrial Anomaly Detection},
   author       = {Chenjie Xu and Yang Zhang and Tianyun Hu and Bing Hu},
   year         = {2026},
+  version      = {1.1.0},
   doi          = {10.5281/zenodo.20067087},
-  url          = {https://github.com/ChenjieXu/BaoIAD}
+  url          = {https://github.com/Baosight-xVue/BaoIAD}
 }
 ```
 
 ## License
 
-This project is released under the [Apache 2.0 license](LICENSE).
-
-## Acknowledgement
-
-BaoIAD is built on top of [MMEngine](https://github.com/open-mmlab/mmengine) and [MMCV](https://github.com/open-mmlab/mmcv). We thank the OpenMMLab community for providing the foundational training infrastructure. We also thank the original authors of the implemented anomaly-detection methods for making their code and protocols publicly available.
+BaoIAD-authored source code is released under the [Apache 2.0 license](LICENSE).

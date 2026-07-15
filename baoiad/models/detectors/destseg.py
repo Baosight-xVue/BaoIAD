@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import math
 import os
-import urllib.request
 from typing import Sequence
 
 import timm
@@ -14,6 +13,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from mmengine.optim import OptimWrapperDict
 
+from baoiad.checkpoint import load_checkpoint as load_baoiad_checkpoint
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.registry import MODELS
 from baoiad.models.base_ad_model import ReconstructionADModel
@@ -166,7 +166,8 @@ class TeacherNet(nn.Module):
             out_indices=[1, 2, 3],
         )
         if checkpoint_path:
-            state_dict = torch.load(checkpoint_path, map_location='cpu', weights_only=False)
+            state_dict = load_baoiad_checkpoint(
+                checkpoint_path, map_location='cpu')
             missing, unexpected = self.encoder.load_state_dict(state_dict, strict=False)
             if missing:
                 logger.warning('DeSTSeg teacher checkpoint missing keys: %s', missing[:10])
@@ -344,8 +345,14 @@ class DeSTSegDetector(ReconstructionADModel):
     def _ensure_legacy_teacher_checkpoint() -> str:
         os.makedirs(os.path.dirname(_LEGACY_RESNET18_PATH), exist_ok=True)
         if not os.path.exists(_LEGACY_RESNET18_PATH):
+            from baoiad.runtime import download_url
+
             logger.info('Downloading legacy ResNet-18 teacher checkpoint for DeSTSeg...')
-            urllib.request.urlretrieve(_LEGACY_RESNET18_URL, _LEGACY_RESNET18_PATH)
+            download_url(
+                _LEGACY_RESNET18_URL,
+                _LEGACY_RESNET18_PATH,
+                action='download the DeSTSeg teacher checkpoint',
+            )
         return _LEGACY_RESNET18_PATH
 
     def _set_phase_trainability(self):

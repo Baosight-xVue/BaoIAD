@@ -9,35 +9,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-os.environ.setdefault('HF_HUB_OFFLINE', '1')
-
 # Match tools/train.py: allow forcing CPU before importing torch.
 if '--cpu' in sys.argv:
     os.environ['CUDA_VISIBLE_DEVICES'] = ''
     os.environ['PYTORCH_MPS_DISABLE'] = '1'
-
-import torch
-
-if '--cpu' in sys.argv:
-    torch.backends.mps.is_available = lambda: False
-    torch.backends.mps.is_built = lambda: False
-
-# Match tools/train.py: force mmengine checkpoint loads to bypass
-# PyTorch 2.6's weights_only=True default.
-_original_torch_load = torch.load
-
-
-def _torch_load_compat(f, map_location=None, pickle_module=None, *, weights_only=None, **kwargs):
-    return _original_torch_load(
-        f,
-        map_location=map_location,
-        pickle_module=pickle_module,
-        weights_only=False,
-        **kwargs,
-    )
-
-
-torch.load = _torch_load_compat
 
 from mmengine.config import Config, DictAction
 from mmengine.runner import Runner
@@ -49,6 +24,16 @@ def parse_args():
     parser.add_argument('checkpoint', nargs='?', default=None, help='Optional checkpoint file path')
     parser.add_argument('--work-dir', help='Working directory for results')
     parser.add_argument('--cpu', action='store_true', help='Force CPU device')
+    parser.add_argument(
+        '--trusted-checkpoint',
+        action='store_true',
+        help='Allow legacy pickle checkpoints from a verified source (can execute code).',
+    )
+    parser.add_argument(
+        '--offline',
+        action='store_true',
+        help='Disable model-hub and BaoIAD-managed downloads for this process.',
+    )
     parser.add_argument(
         '--cfg-options',
         nargs='+',
@@ -81,9 +66,18 @@ def _apply_runtime_overrides(cfg: Config) -> None:
 def main():
     args = parse_args()
 
-    import baoiad  # noqa: F401 - trigger registry
+    from baoiad.runtime import configure_offline_mode
+
+    configure_offline_mode(args.offline)
+
+    from baoiad import register_all_modules
+
+    register_all_modules()
 
     cfg = Config.fromfile(args.config)
+    from baoiad.config import apply_data_root_overrides
+
+    apply_data_root_overrides(cfg)
     if args.cfg_options:
         cfg.merge_from_dict(args.cfg_options)
     if args.work_dir:
@@ -92,8 +86,11 @@ def main():
         cfg.load_from = args.checkpoint
     _apply_runtime_overrides(cfg)
 
-    runner = Runner.from_cfg(cfg)
-    runner.test()
+    from baoiad.checkpoint import checkpoint_loading_policy
+
+    with checkpoint_loading_policy(args.trusted_checkpoint):
+        runner = Runner.from_cfg(cfg)
+        runner.test()
 
 
 if __name__ == '__main__':

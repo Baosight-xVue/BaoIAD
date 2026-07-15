@@ -11,6 +11,7 @@ import torch
 
 from mmengine.model import BaseModule
 
+from baoiad.checkpoint import load_checkpoint as load_baoiad_checkpoint
 from baoiad.registry import MODELS
 
 
@@ -103,7 +104,6 @@ class OpenCLIPBackbone(BaseModule):
                        and os.path.isfile(effective_pretrained))
 
         with _maybe_hf_endpoint():
-            os.environ.setdefault('HF_HUB_OFFLINE', '1')
             open_clip = _import_open_clip(prefer_local_reference=prefer_local_reference)
             self.model_name = model_name
             self.image_size = image_size
@@ -136,7 +136,8 @@ class OpenCLIPBackbone(BaseModule):
                         model_name, **create_kwargs
                     )
                 # Manually load checkpoint with TorchScript handling
-                ckpt = torch.load(effective_pretrained, map_location='cpu', weights_only=False)
+                ckpt = load_baoiad_checkpoint(
+                    effective_pretrained, map_location='cpu')
                 if hasattr(ckpt, 'state_dict'):
                     sd = ckpt.state_dict()
                 elif isinstance(ckpt, dict) and 'state_dict' in ckpt:
@@ -165,7 +166,7 @@ class OpenCLIPBackbone(BaseModule):
                 else:
                     create_kwargs = dict(
                         pretrained=effective_pretrained,
-                        load_weights=True,
+                        load_weights=load_weights,
                         force_quick_gelu=force_quick_gelu,
                     )
                     if image_size is not None:
