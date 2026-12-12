@@ -47,15 +47,14 @@ def _missing_support_set_error(support_file: Path) -> FileNotFoundError:
     return FileNotFoundError(
         'RegAD strict requires the official support-set rounds, but the expected file was '
         f'not found: {support_file}. Set {SUPPORT_SET_ENV_VAR} to the extracted '
-        'support_set directory or run `python tools/fetch_regad_support_set.py`.'
+        'support_set directory.'
     )
 
 
 def _corrupt_support_set_error(support_file: Path, reason: str) -> RuntimeError:
     return RuntimeError(
         'RegAD strict found an official support-set file, but it is unreadable or empty: '
-        f'{support_file} ({reason}). Verify the downloaded archive and audit it with '
-        '`runs/alignment/regad_support_set_audit.json` or re-extract a clean support_set.'
+        f'{support_file} ({reason}). Verify the archive and re-extract the support_set directory.'
     )
 
 

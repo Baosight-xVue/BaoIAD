@@ -1,38 +1,32 @@
-"""Test all configs can be loaded and parsed."""
-
-import glob
-import os
+"""Check the distinct contracts for runner and deployment configurations."""
+from pathlib import Path
 
 import pytest
 from mmengine import Config
 
-import baoiad  # noqa: F401
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_configs = sorted(glob.glob(os.path.join(ROOT, 'configs', '*', '*.py')))
-_configs = [c for c in _configs if '_base_' not in c]
-
-
-@pytest.mark.parametrize('cfg_path', _configs,
-                         ids=[os.path.basename(c) for c in _configs])
-def test_config_loads(cfg_path):
-    """Each config should load without error and contain a model definition."""
-    cfg = Config.fromfile(cfg_path)
-    assert hasattr(cfg, 'model') or 'model' in cfg
+ROOT = Path(__file__).resolve().parents[1]
+CONFIGS = sorted(p for p in (ROOT / "configs").glob("*/*.py") if "_base_" not in p.parts)
+BUNDLE_CONFIGS = {"dinomaly_author_release", "glass_author_release", "stfpm_author_release",
+                  "uniad_author_release"}
+EVALUATION_CONFIGS = {"anovl_author_mvtec", "anovl_author_visa", "dsr_author_release_mvtec",
+                      "efficientad_s_256_mvtec_calibrated", "uninet_author_256_mvtec"}
 
 
-@pytest.mark.parametrize('cfg_path', _configs,
-                         ids=[os.path.basename(c) for c in _configs])
-def test_config_has_dataloader(cfg_path):
-    """Each config should define train and test dataloaders."""
-    cfg = Config.fromfile(cfg_path)
-    assert hasattr(cfg, 'train_dataloader') or 'train_dataloader' in cfg
-    assert hasattr(cfg, 'test_dataloader') or 'test_dataloader' in cfg
-
-
-@pytest.mark.parametrize('cfg_path', _configs,
-                         ids=[os.path.basename(c) for c in _configs])
-def test_config_has_evaluator(cfg_path):
-    """Each config should define a test evaluator."""
-    cfg = Config.fromfile(cfg_path)
-    assert hasattr(cfg, 'test_evaluator') or 'test_evaluator' in cfg
+@pytest.mark.parametrize("path", CONFIGS, ids=lambda p: str(p.relative_to(ROOT / "configs")))
+def test_config_contract(path):
+    cfg = Config.fromfile(path, import_custom_modules=False)
+    assert cfg.model.type
+    imports = cfg.get("custom_imports", {}).get("imports", ())
+    # Core runner configs must be resolvable in the standard CPU installation.
+    # Bundle configs may import code shipped with a specific author artifact.
+    if all(name in {"baoiad", "baoiad.registration"} for name in imports):
+        Config.fromfile(path)
+    if path.stem.endswith("_deploy") or path.stem in BUNDLE_CONFIGS:
+        # The deployment runner constructs preprocessing from the bundle.
+        assert cfg.default_scope == "baoiad"
+        return
+    assert cfg.test_dataloader.dataset.type
+    assert cfg.test_evaluator
+    if not cfg.get("inference_only") and path.stem not in EVALUATION_CONFIGS:
+        assert "train_dataloader" in cfg

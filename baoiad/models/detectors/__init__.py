@@ -42,6 +42,7 @@ from baoiad.models.detectors.dfkde import DFKDEDetector  # noqa: E402,F401
 from baoiad.models.detectors.dfm import DFMDetector  # noqa: E402,F401
 from baoiad.models.detectors.differnet import DifferNetDetector  # noqa: E402,F401
 from baoiad.models.detectors.dinomaly import DinomalyDetector  # noqa: E402,F401
+from baoiad.models.detectors.dinomaly_author_release import DinomalyAuthorReleaseDetector  # noqa: E402,F401
 from baoiad.models.detectors.draem import DRAEMDetector  # noqa: E402,F401
 from baoiad.models.detectors.dsr import DSRDetector  # noqa: E402,F401
 from baoiad.models.detectors.efficientad import EfficientADDetector  # noqa: E402,F401
@@ -65,6 +66,7 @@ from baoiad.models.detectors.musc import MuScDetector  # noqa: E402,F401
 from baoiad.models.detectors.nsa import NSADetector  # noqa: E402,F401
 from baoiad.models.detectors.padim import PaDiMDetector  # noqa: E402,F401
 from baoiad.models.detectors.patchcore import PatchCore  # noqa: E402,F401
+from baoiad.models.detectors.patchcore_release import PatchCoreReleaseDetector  # noqa: E402,F401
 from baoiad.models.detectors.pyramidflow import PyramidFlowDetector  # noqa: E402,F401
 from baoiad.models.detectors.rdpp import RDPPDetector  # noqa: E402,F401
 from baoiad.models.detectors.regad import RegADDetector  # noqa: E402,F401
@@ -72,6 +74,7 @@ from baoiad.models.detectors.reverse_distillation import (  # noqa: E402,F401
     ReverseDistillation,
 )
 from baoiad.models.detectors.saa import SAADetector  # noqa: E402,F401
+from baoiad.models.detectors.stfpm_author_release import STFPMAuthorReleaseDetector  # noqa: E402,F401
 from baoiad.models.detectors.simplenet import SimpleNetDetector  # noqa: E402,F401
 from baoiad.models.detectors.supersimplenet import (  # noqa: E402,F401
     SuperSimpleNetDetector,
@@ -94,9 +97,24 @@ except ModuleNotFoundError as exc:
         import_name=exc.name or "FrEIA",
     )
 
+from baoiad.models.detectors.anomalyvfm import AnomalyVFMDetector  # noqa: E402,F401
+from baoiad.models.detectors.cfm import CFMDetector  # noqa: E402,F401
+from baoiad.models.detectors.csflow import CSFlowDetector  # noqa: E402,F401
+from baoiad.models.detectors.foundad import FoundADDetector  # noqa: E402,F401
+from baoiad.models.detectors.fre import FREDetector  # noqa: E402,F401
+from baoiad.models.detectors.fre_pca import FREPCADetector  # noqa: E402,F401
+from baoiad.models.detectors.generalad import GeneralADDetector  # noqa: E402,F401
+from baoiad.models.detectors.inpformer import InpFormerDetector  # noqa: E402,F401
+from baoiad.models.detectors.l2bt import L2BTDetector  # noqa: E402,F401
+from baoiad.models.detectors.mhpatchcore import MHPatchCoreDetector  # noqa: E402,F401
+from baoiad.models.detectors.patchflow import PatchFlowDetector  # noqa: E402,F401
+from baoiad.models.detectors.rad import RADDetector  # noqa: E402,F401
+from baoiad.models.detectors.stfpm import STFPMDetector  # noqa: E402,F401
+from baoiad.models.detectors.superadd import SuperADDDetector  # noqa: E402,F401
 from baoiad.models.detectors.uniad_detector import UniADDetector  # noqa: E402,F401
 from baoiad.models.detectors.uninet import UniNetDetector  # noqa: E402,F401
 from baoiad.models.detectors.vitad import ViTADDetector  # noqa: E402,F401
+from baoiad.models.detectors.vlmad import VLMADDetector  # noqa: E402,F401
 from baoiad.models.detectors.winclip import WinClipDetector  # noqa: E402,F401
 
 __all__ = [
@@ -105,10 +123,13 @@ __all__ = [
     "AnomalyCLIPDetector",
     "AnomalyCLIPOfficialDetector",
     "AnomalyDINODetector",
+    "AnomalyVFMDetector",
     "AnoVLDetector",
     "ASTDetector",
     "CFADetector",
     "CFlowDetector",
+    "CFMDetector",
+    "CSFlowDetector",
     "CutPasteDetector",
     "DeSTSegDetector",
     "DFKDEDetector",
@@ -119,23 +140,35 @@ __all__ = [
     "DSRDetector",
     "EfficientADDetector",
     "FastFlowDetector",
+    "FoundADDetector",
+    "FREDetector",
+    "FREPCADetector",
     "GanomalyDetector",
+    "GeneralADDetector",
     "GLASSDetector",
+    "InpFormerDetector",
+    "L2BTDetector",
     "MemSegDetector",
+    "MHPatchCoreDetector",
     "MuScDetector",
     "NSADetector",
     "PaDiMDetector",
     "PatchCore",
+    "PatchFlowDetector",
     "PyramidFlowDetector",
+    "RADDetector",
     "RDPPDetector",
     "RegADDetector",
     "ReverseDistillation",
     "SAADetector",
     "SimpleNetDetector",
+    "STFPMDetector",
+    "SuperADDDetector",
     "SuperSimpleNetDetector",
     "UFlowDetector",
     "UniADDetector",
     "UniNetDetector",
     "ViTADDetector",
+    "VLMADDetector",
     "WinClipDetector",
 ]

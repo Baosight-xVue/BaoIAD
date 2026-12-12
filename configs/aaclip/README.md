@@ -13,6 +13,7 @@ AACLIP learns attentive-affinitive visual and textual prompts to align CLIP feat
 
 | Config | Description |
 |--------|-------------|
+| [`aaclip_author_deploy.py`](aaclip_author_deploy.py) | Inference with the Text5 and Image15 or Image20 checkpoints |
 | [`aaclip_vitl14_336_256_mvtec.py`](aaclip_vitl14_336_256_mvtec.py) | MVTec AD |
 | [`aaclip_vitl14_336_518_mvtec_strict.py`](aaclip_vitl14_336_518_mvtec_strict.py) | MVTec AD reference configuration |
 | [`aaclip_vitl14_336_518_visa_32shot_stage1.py`](aaclip_vitl14_336_518_visa_32shot_stage1.py) | VisA, Stage 1, 32-shot |
@@ -20,28 +21,4 @@ AACLIP learns attentive-affinitive visual and textual prompts to align CLIP feat
 | [`aaclip_vitl14_336_518_visa_fullshot_stage1.py`](aaclip_vitl14_336_518_visa_fullshot_stage1.py) | VisA, Stage 1, full-shot |
 | [`aaclip_vitl14_336_518_visa_fullshot_stage2.py`](aaclip_vitl14_336_518_visa_fullshot_stage2.py) | VisA, Stage 2, full-shot |
 
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9484±0.0000 | 0.9763±0.0000 | — | — | — | — |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.4616 | 0.4450 | — | — | — | — | — | agg |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 106.05 | 9.4 | 518 | predict |
-
-### Alignment note
-
-This method is part of the repo-local BaoIAD inventory under the **Vision-language / foundation** family. The [implementation provenance and reproducibility record](../../docs/alignment/aaclip.md) is indexed by the [public method-status manifest](../../docs/alignment/method_status.json). Its manifest validation state is **partially verified**. Referenced raw evidence is not distributed with this repository. The result tables above are historical repository summaries, not a unified public ranking, and should be interpreted according to that manifest state.
-
-<!-- BaoIAD repo-local evidence: end -->
+For the 32-shot split, place the sample list at `data/visa/metadata/visa_32shot_seed111.jsonl`. Use `--work-dir work_dirs/aaclip/32shot/stage1` for the first stage, or `work_dirs/aaclip/fullshot/stage1` for full-shot training. Stage 2 loads `epoch_5.pth` from that directory. Override `model.text_adapter_ckpt` to use a different file.

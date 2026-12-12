@@ -46,6 +46,19 @@ class TestSimpleNetDetector(TestCase):
         out = model(torch.randn(2, 3, 64, 64), mode='tensor')
         assert out is not None
 
+    def test_author_backbone_probe_keeps_updated_batchnorm_frozen(self):
+        backbone = dict(type='FeatureExtractor', backbone_name='resnet18', pretrained=False,
+                        out_indices=(2, 3), frozen=True)
+        model = MODELS.build(dict(self.strict_cfg, backbone=backbone, author_backbone_probe=True))
+        norms = [layer for layer in model.feature_extractor.modules()
+                 if isinstance(layer, torch.nn.BatchNorm2d)]
+        assert norms
+        assert all(layer.num_batches_tracked.item() == 1 for layer in norms)
+        model.train()
+        with torch.no_grad():
+            model.extract_features(torch.ones(2, 3, 64, 64))
+        assert all(not layer.training and layer.num_batches_tracked.item() == 1 for layer in norms)
+
     def test_forward_loss(self):
         model = MODELS.build(self.cfg)
         model.train()

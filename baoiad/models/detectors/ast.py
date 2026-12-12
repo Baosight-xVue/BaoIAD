@@ -308,8 +308,11 @@ class ASTDetector(BaseADModel):
         use_gamma: bool = True,
         training_phase: str = 'joint',
         teacher_checkpoint: Optional[str] = None,
+        student_checkpoint: Optional[str] = None,
+        author_rgb_training: bool = False,
         score_map_size: Optional[int] = None,
         image_score_mode: str = 'max',
+        mean_before_upsampling: bool = False,
         loss=None,
         data_preprocessor=None,
         init_cfg=None,
@@ -337,13 +340,23 @@ class ASTDetector(BaseADModel):
         self.teacher_weight = float(teacher_weight)
         self.student_weight = float(student_weight)
         self.training_phase = training_phase
+        self.author_rgb_training = author_rgb_training
         self.use_pos_enc = bool(pos_enc)
         self.pos_enc_dim = int(pos_enc_dim if pos_enc else 0)
         self.image_score_mode = image_score_mode
+        self.mean_before_upsampling = mean_before_upsampling
 
         backbone_name = backbone.get('model_name', str(backbone)) if isinstance(backbone, dict) else str(backbone)
         backbone_pretrained = backbone.get('pretrained', True) if isinstance(backbone, dict) else True
-        if 'efficientnet' in backbone_name.lower() or 'effnet' in backbone_name.lower():
+        if isinstance(backbone, dict) and backbone.get('type') == 'ASTAuthorEfficientNetB5':
+            backbone_config = dict(backbone, extract_layer=extract_layer)
+            if author_rgb_training:
+                # The author's pre-extracted RGB trainer never initializes a backbone.
+                with torch.random.fork_rng(devices=[]):
+                    self.feature_extractor = MODELS.build(backbone_config)
+            else:
+                self.feature_extractor = MODELS.build(backbone_config)
+        elif 'efficientnet' in backbone_name.lower() or 'effnet' in backbone_name.lower():
             self.feature_extractor = MODELS.build(dict(
                 type='EfficientNetLayerExtractor',
                 model_name=backbone_name,
@@ -358,6 +371,15 @@ class ASTDetector(BaseADModel):
                 pretrained=backbone_pretrained,
             ))
 
+        student_options = dict(
+            n_feat=self.n_feat,
+            channels_hidden=channels_hidden_student,
+            n_blocks=n_student_blocks,
+            pos_enc_dim=self.pos_enc_dim,
+        )
+        student_first = self.author_rgb_training and training_phase == 'student'
+        if student_first:
+            self.student = StudentCNN(**student_options)
         self.teacher = TeacherNF(
             n_feat=self.n_feat,
             n_coupling_blocks=n_coupling_blocks,
@@ -367,12 +389,8 @@ class ASTDetector(BaseADModel):
             pos_enc_dim=self.pos_enc_dim,
             use_gamma=use_gamma,
         )
-        self.student = StudentCNN(
-            n_feat=self.n_feat,
-            channels_hidden=channels_hidden_student,
-            n_blocks=n_student_blocks,
-            pos_enc_dim=self.pos_enc_dim,
-        )
+        if not student_first:
+            self.student = StudentCNN(**student_options)
 
         if self.use_pos_enc:
             pos = positional_encoding_2d(self.pos_enc_dim, self.map_len, self.map_len)
@@ -382,6 +400,8 @@ class ASTDetector(BaseADModel):
 
         if teacher_checkpoint:
             self.load_teacher_checkpoint(teacher_checkpoint)
+        if student_checkpoint:
+            self._load_task_checkpoint(self.student, student_checkpoint, 'student')
 
         self._configure_training_phase()
 
@@ -397,30 +417,44 @@ class ASTDetector(BaseADModel):
             parameter.requires_grad = False
 
     def load_teacher_checkpoint(self, checkpoint_path: str) -> None:
-        """Load teacher weights from a raw teacher checkpoint or mmengine checkpoint."""
+        """Load the teacher from a BaoIAD or author AST checkpoint."""
+        self._load_task_checkpoint(self.teacher, checkpoint_path, 'teacher')
+
+    def _load_task_checkpoint(self, module: nn.Module, checkpoint_path: str, phase: str) -> None:
         if not os.path.exists(checkpoint_path):
-            raise FileNotFoundError(f'Teacher checkpoint not found: {checkpoint_path}')
+            raise FileNotFoundError(f'AST {phase} checkpoint not found: {checkpoint_path}')
 
-        checkpoint = load_baoiad_checkpoint(
-            checkpoint_path, map_location='cpu')
-        state_dict = checkpoint.get('state_dict', checkpoint)
+        checkpoint = load_baoiad_checkpoint(checkpoint_path, map_location='cpu')
+        state = checkpoint.get('state_dict', checkpoint)
+        prefix = phase + '.'
+        prefixed = {key[len(prefix):]: value for key, value in state.items() if key.startswith(prefix)}
+        state = dict(prefixed or state)
 
-        teacher_state = {
-            key[len('teacher.'):]: value
-            for key, value in state_dict.items()
-            if key.startswith('teacher.')
-        }
-        if not teacher_state:
-            teacher_state = state_dict
+        if phase == 'teacher' and any(key.startswith('module_list.') for key in state):
+            # The author graph starts with the input nodes, then alternating
+            # permutation and coupling nodes. Its fixed permutations are unsaved.
+            first_coupling = 3 if self.use_pos_enc else 2
+            for key, value in module.state_dict().items():
+                if key.startswith('permutations.'):
+                    state.setdefault(key, value)
+                    continue
+                _, block, suffix = key.split('.', 2)
+                author_key = f'module_list.{first_coupling + 2 * int(block)}.{suffix}'
+                if author_key in state and key not in state:
+                    state[key] = state.pop(author_key)
+        elif phase == 'student':
+            for key in tuple(state):
+                if key.startswith('res.'):
+                    bao_key = 'res_blocks.' + key[len('res.'):]
+                    if bao_key not in state:
+                        state[bao_key] = state.pop(key)
 
-        missing, unexpected = self.teacher.load_state_dict(teacher_state, strict=False)
-        if unexpected:
-            raise RuntimeError(
-                f'Unexpected keys while loading AST teacher checkpoint {checkpoint_path}: {unexpected}')
-        if missing:
-            missing_str = ', '.join(sorted(missing))
-            raise RuntimeError(
-                f'Missing keys while loading AST teacher checkpoint {checkpoint_path}: {missing_str}')
+        module.load_state_dict(state, strict=True)
+
+    def _reduce_training_loss(self, loss_map: torch.Tensor) -> torch.Tensor:
+        if self.author_rgb_training:
+            return loss_map.mean(dim=(-1, -2)).mean()
+        return loss_map.mean()
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
         """Extract frozen EfficientNet features."""
@@ -446,7 +480,14 @@ class ASTDetector(BaseADModel):
         nll_map = self._teacher_loss_map(z_teacher, jacobian)
         return z_teacher, jacobian, nll_map, cond
 
-    def _build_results(self, data_samples, score_map: torch.Tensor):
+    def val_step(self, data):
+        if not self.author_rgb_training:
+            return super().val_step(data)
+        data = self.data_preprocessor(data, training=False)
+        return self._run_forward(data, mode='observe')
+
+    def _build_results(self, data_samples, score_map: torch.Tensor, *, native_scores: bool = False):
+        mean_map = score_map
         score_map = F.interpolate(
             score_map[:, None],
             size=(self.score_map_size, self.score_map_size),
@@ -454,8 +495,12 @@ class ASTDetector(BaseADModel):
             align_corners=False,
         )
         score_map = score_map.squeeze(1)
-        img_score_mean = score_map.mean(dim=(1, 2))
-        img_score_max = score_map.amax(dim=(1, 2))
+        # The author trainers reduce native maps; eval.py upsamples before max.
+        max_map = mean_map if native_scores else score_map
+        if not (native_scores or self.mean_before_upsampling):
+            mean_map = score_map
+        img_score_mean = mean_map.mean(dim=(1, 2))
+        img_score_max = max_map.amax(dim=(1, 2))
         img_scores = img_score_mean if self.image_score_mode == 'mean' else img_score_max
         return build_predict_results(
             data_samples,
@@ -477,14 +522,15 @@ class ASTDetector(BaseADModel):
             z_teacher, _, teacher_map, cond = self._teacher_forward(feats)
 
             if self.training_phase == 'teacher':
-                loss_teacher = teacher_map.mean()
+                loss_teacher = self._reduce_training_loss(teacher_map)
                 return {
                     'loss': self.teacher_weight * loss_teacher,
                     'loss_teacher': loss_teacher.detach(),
                 }
 
             z_student = self.student(feats, cond=cond if self.use_pos_enc else None)
-            loss_student = self._student_loss_map(z_teacher.detach(), z_student).mean()
+            loss_student = self._reduce_training_loss(
+                self._student_loss_map(z_teacher.detach(), z_student))
 
             if self.training_phase == 'student':
                 return {
@@ -492,7 +538,7 @@ class ASTDetector(BaseADModel):
                     'loss_student': loss_student.detach(),
                 }
 
-            loss_teacher = teacher_map.mean()
+            loss_teacher = self._reduce_training_loss(teacher_map)
             loss = self.teacher_weight * loss_teacher + self.student_weight * loss_student
             return {
                 'loss': loss,
@@ -500,15 +546,13 @@ class ASTDetector(BaseADModel):
                 'loss_student': loss_student.detach(),
             }
 
-        if mode == 'predict':
+        if mode in {'predict', 'observe'}:
             with torch.no_grad():
-                z_teacher, _, teacher_map, cond = self._teacher_forward(feats)
-                if self.training_phase == 'teacher':
-                    return self._build_results(data_samples, teacher_map)
-
-                z_student = self.student(feats, cond=cond if self.use_pos_enc else None)
-                student_map = self._student_loss_map(z_teacher, z_student)
-                return self._build_results(data_samples, student_map)
+                z_teacher, _, score_map, cond = self._teacher_forward(feats)
+                if self.training_phase != 'teacher':
+                    z_student = self.student(feats, cond=cond if self.use_pos_enc else None)
+                    score_map = self._student_loss_map(z_teacher, z_student)
+                return self._build_results(data_samples, score_map, native_scores=mode == 'observe')
 
         z_teacher, jacobian, _, cond = self._teacher_forward(feats)
         if self.training_phase == 'teacher':

@@ -1,5 +1,6 @@
 """Resize and normalize transforms for anomaly detection."""
 
+import random
 from typing import Dict, Optional, Sequence, Tuple, Union
 
 import cv2
@@ -11,6 +12,135 @@ from baoiad.registry import TRANSFORMS
 from baoiad.utils.rdpp_noise import Simplex_CLASS
 
 
+@TRANSFORMS.register_module()
+class SuperSimpleNetReleaseNormalize(BaseTransform):
+    """Apply the released OpenCV/ImageNet normalization to RGB pixels."""
+
+    _mean = tuple(np.array([0.485, 0.456, 0.406, 0], dtype=np.float32) * 255)
+    _scale = (*np.reciprocal(np.array([0.229, 0.224, 0.225], dtype=np.float32) * 255), 1)
+
+    def transform(self, results: Dict) -> Dict:
+        image = np.ascontiguousarray(results['img'].astype(np.float32))
+        # Convert float32 constants to OpenCV's four-component scalar format.
+        cv2.subtract(image, tuple(map(float, self._mean)), dst=image)
+        cv2.multiply(image, tuple(map(float, self._scale)), dst=image)
+        results['img'] = image
+        return results
+
+
+@TRANSFORMS.register_module()
+class DinomalyReleaseInput(BaseTransform):
+    """Apply the author Dinomaly-B image and mask transforms."""
+
+    def __init__(self):
+        from torchvision import transforms
+
+        resize = transforms.Resize((448, 448))
+        crop = transforms.CenterCrop(392)
+        to_tensor = transforms.ToTensor()
+        self.image = transforms.Compose([
+            resize, to_tensor, crop,
+            transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
+        ])
+        self.mask = transforms.Compose([resize, crop, to_tensor])
+
+    def transform(self, results: Dict) -> Dict:
+        image = self.image(Image.fromarray(results['img']))
+        results['img'] = image
+        results['img_shape'] = tuple(image.shape[-2:])
+        if 'gt_mask' in results:
+            mask = np.rint(results['gt_mask'] * 255).astype(np.uint8)
+            results['gt_mask'] = self.mask(Image.fromarray(mask))[0]
+        return results
+
+
+@TRANSFORMS.register_module()
+class CSFlowAuthorInput(BaseTransform):
+    """Apply the author ImageFolder preprocessing to RGB image data."""
+
+    def __init__(self, image_size: int) -> None:
+        from torchvision.transforms import Compose, Normalize, Resize, ToTensor
+
+        self.pipeline = Compose([
+            Resize((image_size, image_size)),
+            ToTensor(),
+            Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
+        ])
+
+    def transform(self, results: Dict) -> Dict:
+        image = self.pipeline(Image.fromarray(results['img']))
+        results['img'] = image
+        results['img_shape'] = tuple(image.shape[-2:])
+        return results
+
+
+@TRANSFORMS.register_module()
+class ASTAuthorInput(CSFlowAuthorInput):
+    """Resize image and mask as the RGB AST release does."""
+
+    def __init__(self, image_size: int, mask_size: int) -> None:
+        super().__init__(image_size)
+        self.mask_size = mask_size
+
+    def transform(self, results: Dict) -> Dict:
+        import torch
+        from torch.nn.functional import interpolate
+
+        results = super().transform(results)
+        if 'gt_mask' in results:
+            mask = torch.as_tensor(results['gt_mask'])[None, None].float()
+            mask = interpolate(mask, size=(self.mask_size, self.mask_size), mode='bilinear', align_corners=False)
+            results['gt_mask'] = (mask[0, 0] > 0).float()
+        return results
+
+
+@TRANSFORMS.register_module()
+class GanomalyAuthorInput(BaseTransform):
+    """Apply the GANomaly author folder transform to the image."""
+
+    def __init__(self, image_size: int) -> None:
+        from torchvision.transforms import CenterCrop as TVCenterCrop
+        from torchvision.transforms import Compose, InterpolationMode, Normalize, Resize, ToTensor
+
+        crop = TVCenterCrop(image_size)
+        self.image_transform = Compose([
+            Resize(image_size), crop, ToTensor(), Normalize((0.5,) * 3, (0.5,) * 3),
+        ])
+        self.mask_transform = Compose([Resize(image_size, InterpolationMode.NEAREST), crop, ToTensor()])
+
+    def transform(self, results: Dict) -> Dict:
+        image = self.image_transform(Image.fromarray(results['img']))
+        results['img'] = image
+        results['img_shape'] = tuple(image.shape[-2:])
+        if 'gt_mask' in results:
+            mask = (results['gt_mask'] > 0).astype(np.uint8) * 255
+            results['gt_mask'] = self.mask_transform(Image.fromarray(mask))[0]
+        return results
+
+
+@TRANSFORMS.register_module()
+class DifferNetViews(BaseTransform):
+    """Build image-major, normalized PIL views for DifferNet."""
+
+    def __init__(self, num_views: int, fixed: bool = False) -> None:
+        self.num_views = num_views
+        self.fixed = fixed
+
+    def transform(self, results: Dict) -> Dict:
+        import torch
+        from torchvision.transforms import RandomRotation
+        from torchvision.transforms.functional import normalize, rotate, to_tensor
+
+        image = Image.fromarray(results['img'])
+        views = []
+        for index in range(self.num_views):
+            angle = index * 360.0 / self.num_views if self.fixed else RandomRotation.get_params([-180., 180.])
+            view = to_tensor(rotate(image, angle))
+            views.append(normalize(view, (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)))
+        results['img'] = torch.stack(views)
+        return results
+
+
 @TRANSFORMS.register_module(force=True)
 class ResizeAD(BaseTransform):
     """Resize image and mask to a fixed size.
@@ -20,6 +150,8 @@ class ResizeAD(BaseTransform):
         interpolation: OpenCV interpolation flag (ignored when backend='pillow').
         backend: 'cv2' or 'pillow'. Use 'pillow' to match anomalib/torchvision
             preprocessing (PIL load + torchvision Resize with antialias).
+        pil_interpolation: Image interpolation for the pillow/torchvision path.
+            Supported values are 'bilinear', 'bicubic', and 'lanczos'.
     """
 
     def __init__(
@@ -30,15 +162,22 @@ class ResizeAD(BaseTransform):
         mask_interpolation: str = 'nearest',
         keep_ratio: bool = False,
         official_pil: bool = False,
+        *,
+        pil_interpolation: str = 'bilinear',
     ) -> None:
         self.size = size
         self.interpolation = interpolation
         self.backend = backend
+        self.pil_interpolation = pil_interpolation
         self.mask_interpolation = mask_interpolation
         self.keep_ratio = keep_ratio
         self.official_pil = bool(official_pil)
         if self.mask_interpolation not in ('nearest', 'bilinear'):
             raise ValueError("mask_interpolation must be 'nearest' or 'bilinear'.")
+        if self.pil_interpolation not in ('bilinear', 'bicubic', 'lanczos'):
+            raise ValueError("pil_interpolation must be 'bilinear', 'bicubic', or 'lanczos'.")
+        if self.pil_interpolation == 'lanczos' and not (backend == 'pillow' and self.official_pil):
+            raise ValueError("Lanczos interpolation requires backend='pillow' and official_pil=True.")
         if backend == 'pillow':
             from torchvision.transforms import Resize as TVResize
             from torchvision.transforms import InterpolationMode
@@ -49,7 +188,7 @@ class ResizeAD(BaseTransform):
 
             self._tv_resize = TVResize(
                 _tv_size,
-                interpolation=InterpolationMode.BILINEAR,
+                interpolation=InterpolationMode(self.pil_interpolation),
                 antialias=True,
             )
             self._tv_mask_resize = TVResize(
@@ -500,6 +639,88 @@ class PyramidFlowStrictTrainTransform(BaseTransform):
             results = self.random_horizontal_flip.transform(results)
         if np.random.random() < self.rotation_p:
             results = self.random_rotation.transform(results)
+        return results
+
+
+@TRANSFORMS.register_module()
+class PatchCoreReleaseInput(BaseTransform):
+    """Apply the author's short-edge resize and center crop to inputs and masks."""
+
+    def __init__(self) -> None:
+        from torchvision.transforms import CenterCrop, Compose, Normalize, Resize, ToTensor
+
+        self.geometry = Compose([Resize(256), CenterCrop(224), ToTensor()])
+        self.normalize = Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225))
+
+    def transform(self, results: Dict) -> Dict:
+        image = self.geometry(Image.fromarray(results['img']))
+        mask = np.rint(results['gt_mask'] * 255).astype(np.uint8)
+        results['img'] = self.normalize(image)
+        results['gt_mask'] = self.geometry(Image.fromarray(mask))[0]
+        results['img_shape'] = tuple(image.shape[-2:])
+        return results
+
+
+@TRANSFORMS.register_module()
+class SimpleNetAuthorInput(BaseTransform):
+    """Apply the released SimpleNet default MVTec image and mask transforms."""
+
+    def __init__(self, resize_size: int, image_size: int) -> None:
+        from torchvision import transforms
+
+        resize = transforms.Resize(resize_size)
+        crop = transforms.CenterCrop(image_size)
+        to_tensor = transforms.ToTensor()
+        self.image_transform = transforms.Compose([
+            resize, transforms.ColorJitter(), transforms.RandomHorizontalFlip(0),
+            transforms.RandomVerticalFlip(0), transforms.RandomGrayscale(0),
+            transforms.RandomAffine(0, translate=(0, 0), scale=(1, 1),
+                                    interpolation=transforms.InterpolationMode.BILINEAR),
+            crop, to_tensor, transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
+        ])
+        self.mask_transform = transforms.Compose([resize, crop, to_tensor])
+
+    def transform(self, results: Dict) -> Dict:
+        image = self.image_transform(Image.fromarray(results['img']))
+        results['img'] = image
+        results['img_shape'] = tuple(image.shape[-2:])
+        mask = np.rint(results['gt_mask'] * 255).astype(np.uint8)
+        results['gt_mask'] = self.mask_transform(Image.fromarray(mask))[0]
+        return results
+
+
+@TRANSFORMS.register_module()
+class PyramidFlowAuthorInput(BaseTransform):
+    """Prepare the image and output-resolution mask as the recovered release does."""
+
+    def __init__(self, image_size: int, train: bool = False) -> None:
+        from torchvision.transforms import Normalize, Resize, ToTensor
+
+        self.image_resize = Resize(image_size)
+        self.mask_resize = Resize(256)
+        self.to_tensor = ToTensor()
+        self.normalize = Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225))
+        self.train = train
+
+    def transform(self, results: Dict) -> Dict:
+        image = results['img']
+        mask = results['gt_mask']
+        if self.train:
+            # Albumentations 1.x Compose(p=1) consumes a Python RNG draw,
+            # including for the author's empty object transform.
+            random.random()
+            if results.get('cls_name') in PyramidFlowStrictTrainTransform.TEXTURES:
+                if random.random() < 0.5:
+                    image, mask = np.fliplr(image), np.fliplr(mask)
+                if random.random() < 0.5:
+                    image, mask = np.flipud(image), np.flipud(mask)
+                if random.random() < 0.5:
+                    turns = random.randint(0, 3)
+                    image, mask = np.rot90(image, turns), np.rot90(mask, turns)
+        tensor = self.normalize(self.to_tensor(self.image_resize(Image.fromarray(image))))
+        results['img'] = tensor
+        results['img_shape'] = tuple(tensor.shape[-2:])
+        results['gt_mask'] = self.to_tensor(self.mask_resize(Image.fromarray(mask.astype(np.float32)))).round()[0]
         return results
 
 

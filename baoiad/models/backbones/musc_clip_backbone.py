@@ -98,6 +98,7 @@ class MuScCLIPBackbone(BaseModule):
             `open_clip` cannot be imported.
         feature_layer_offset: Offset applied to the reference config layer ids
             before CLIP extraction. The official MuSc CLIP path uses `+1`.
+        ref_cache_dir: Optional cache directory for the author checkpoint.
     """
 
     def __init__(
@@ -111,6 +112,7 @@ class MuScCLIPBackbone(BaseModule):
         require_ref_open_clip: bool = False,
         feature_layer_offset: int = 1,
         init_cfg=None,
+        ref_cache_dir: Optional[str] = None,
     ):
         super().__init__(init_cfg=init_cfg)
 
@@ -132,7 +134,7 @@ class MuScCLIPBackbone(BaseModule):
             open_clip, success, ref_import_error = _try_import_musc_open_clip()
             if success:
                 self._use_ref_open_clip = True
-                self._build_ref_open_clip(open_clip, model_name, image_size, pretrained)
+                self._build_ref_open_clip(open_clip, model_name, image_size, pretrained, ref_cache_dir)
         if require_ref_open_clip and not self._use_ref_open_clip:
             message = ref_import_error or (
                 f'MuSc reference open_clip is required but unavailable at {self.reference_repo_path}.'
@@ -165,10 +167,11 @@ class MuScCLIPBackbone(BaseModule):
         """Map reference config layer ids to runtime extraction layer ids."""
         return [int(layer) + self.feature_layer_offset for layer in feature_layers]
 
-    def _build_ref_open_clip(self, open_clip, model_name, image_size, pretrained):
+    def _build_ref_open_clip(self, open_clip, model_name, image_size, pretrained, cache_dir=None):
         """Build model using modified open_clip from ref/MuSc."""
+        options = {'cache_dir': cache_dir} if cache_dir is not None else {}
         self.model, _, self.preprocess = open_clip.create_model_and_transforms(
-            model_name, image_size, pretrained=pretrained
+            model_name, image_size, pretrained=pretrained, **options
         )
         self._encode_image = self._encode_image_ref
 
@@ -289,7 +292,8 @@ class MuScCLIPBackbone(BaseModule):
         """Encode using ref/MuSc modified open_clip."""
         resolved_layers = self._resolve_feature_layers(out_layers)
         image_features, patch_tokens = self.model.encode_image(x, resolved_layers)
-        image_features = image_features / image_features.norm(dim=-1, keepdim=True)
+        # The reference keeps the projected CLS dtype when autocast promotes the norm.
+        image_features /= image_features.norm(dim=-1, keepdim=True)
         patch_tokens = [patch_tokens[layer_idx].cpu() for layer_idx in range(len(resolved_layers))]
         return image_features, patch_tokens
 

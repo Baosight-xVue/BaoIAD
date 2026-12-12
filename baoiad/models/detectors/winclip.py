@@ -101,6 +101,14 @@ def harmonic_aggregation(window_scores, output_size, masks):
     return torch.stack(scores).T.reshape(batch_size, height, width).nan_to_num(posinf=0.0)
 
 
+def _community_harmonic_aggregation(window_scores, grid_size, masks):
+    patch_ids = torch.arange(grid_size[0] * grid_size[1], device=masks.device)
+    coverage = (masks.unsqueeze(0) == patch_ids.view(-1, 1, 1)).any(dim=1)
+    inverse_scores = torch.where(coverage, window_scores.reciprocal().unsqueeze(1), 0).sum(-1)
+    scores = coverage.sum(dim=1) / inverse_scores
+    return scores.reshape(window_scores.shape[0], *grid_size).nan_to_num(posinf=0.0)
+
+
 def visual_association_score(embeddings, reference_embeddings):
     reference_embeddings = reference_embeddings.reshape(-1, embeddings.shape[-1])
     scores = _cosine_similarity(embeddings, reference_embeddings)
@@ -133,7 +141,7 @@ class WinClipDetector(VisionLanguageADModel):
 
     def __init__(self, class_name="object", scales=(2, 3), k_shot=0,
                  reference_images=None, backbone=None,
-                 apply_transform=False,
+                 apply_transform=False, community_240=False,
                  data_preprocessor=None, init_cfg=None, **kwargs):
         super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
 
@@ -142,6 +150,12 @@ class WinClipDetector(VisionLanguageADModel):
         self.k_shot = k_shot
         self.temperature = TEMPERATURE
         self.apply_transform = apply_transform
+        self.community_240 = community_240
+        if community_240 and apply_transform:
+            raise ValueError('The community WinCLIP route expects CLIP-normalized inputs.')
+        self._aggregate_windows = (
+            _community_harmonic_aggregation if community_240 else harmonic_aggregation
+        )
 
         # Initialize CLIP model via registry
         if backbone is None:
@@ -156,7 +170,7 @@ class WinClipDetector(VisionLanguageADModel):
         # Interpolate positional embedding only when NOT using CLIP's native transform.
         # CLIP's transform resizes to native resolution (240), so PE is already correct.
         # Without transform, input is 256x256, so PE needs interpolation.
-        if not self.apply_transform:
+        if not self.apply_transform and not self.community_240:
             self._adapt_positional_embedding()
 
         self.grid_size = self.clip.visual.grid_size
@@ -292,6 +306,9 @@ class WinClipDetector(VisionLanguageADModel):
         if self.apply_transform:
             device = batch.device
             batch = torch.stack([self.transform(img) for img in batch]).to(device)
+        elif self.community_240:
+            if batch.shape[-2:] != (240, 240):
+                raise ValueError('The community WinCLIP route expects 240×240 inputs.')
         else:
             batch = self._normalize_for_clip(batch)
 
@@ -306,9 +323,10 @@ class WinClipDetector(VisionLanguageADModel):
             get_feature_map("feature_map")
         )
 
-        image_embeddings, patch_embeddings = self.clip.encode_image(batch)
-
-        handle.remove()
+        try:
+            image_embeddings, patch_embeddings = self.clip.encode_image(batch)
+        finally:
+            handle.remove()
 
         feature_map = outputs["feature_map"]
         window_embeddings = [
@@ -367,7 +385,7 @@ class WinClipDetector(VisionLanguageADModel):
         ]
         for window_emb, mask in zip(window_embeddings, self._masks):
             scores = class_scores(window_emb, text_embeddings, self.temperature, target_class=1)
-            multi_scale_scores.append(harmonic_aggregation(scores, self.grid_size, mask.to(scores.device)))
+            multi_scale_scores.append(self._aggregate_windows(scores, self.grid_size, mask.to(scores.device)))
         return (len(self.scales) + 1) / (1 / torch.stack(multi_scale_scores)).sum(dim=0)
 
     def _compute_few_shot_scores(self, patch_embeddings, window_embeddings):
@@ -377,7 +395,7 @@ class WinClipDetector(VisionLanguageADModel):
         ]
         for window_emb, ref_emb, mask in zip(window_embeddings, self._visual_embeddings, self._masks):
             scores = visual_association_score(window_emb, ref_emb)
-            multi_scale_scores.append(harmonic_aggregation(scores, self.grid_size, mask.to(scores.device)))
+            multi_scale_scores.append(self._aggregate_windows(scores, self.grid_size, mask.to(scores.device)))
         return torch.stack(multi_scale_scores).mean(dim=0)
 
     @torch.no_grad()
@@ -392,7 +410,10 @@ class WinClipDetector(VisionLanguageADModel):
         image_embeddings, window_embeddings, patch_embeddings = self._encode_image(inputs)
         batch_size = inputs.shape[0]
         class_names = self._resolve_batch_classes(data_samples, batch_size)
-        text_embeddings = self._get_batch_text_embeddings(class_names, inputs.device)
+        if self.community_240 and len(set(class_names)) == 1:
+            text_embeddings = self._get_text_embeddings_for_class(class_names[0], inputs.device)
+        else:
+            text_embeddings = self._get_batch_text_embeddings(class_names, inputs.device)
 
         # Zero-shot scores
         image_scores = class_scores(image_embeddings, text_embeddings,
@@ -402,6 +423,8 @@ class WinClipDetector(VisionLanguageADModel):
         )
 
         # Few-shot scores
+        if self.community_240 and self.k_shot and not self._patch_embeddings.numel():
+            raise RuntimeError('Fit WinCLIP on the declared normal support images before prediction.')
         if self.k_shot and self._patch_embeddings.numel() > 0:
             few_shot_scores = self._compute_few_shot_scores(patch_embeddings, window_embeddings)
             multi_scale_scores = (multi_scale_scores + few_shot_scores) / 2

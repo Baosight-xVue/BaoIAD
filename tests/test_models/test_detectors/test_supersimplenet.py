@@ -125,6 +125,23 @@ class TestSuperSimpleNetDetector(TestCase):
         assert cfg.train_cfg.max_epochs == 300
         assert cfg.test_evaluator['image_score_field'] == 'pred_score_max'
 
+    def test_release_config_defaults_to_common_aupro_protocol(self):
+        cfg = Config.fromfile(
+            str(ROOT / 'configs' / 'supersimplenet' / 'supersimplenet_256_mvtec_icpr_release.py')
+        )
+
+        assert cfg.test_evaluator == dict(type='AnomalyDetectionMetric')
+
+        author_cfg = Config.fromfile(
+            str(
+                ROOT
+                / 'configs'
+                / 'supersimplenet'
+                / 'supersimplenet_256_mvtec_icpr_release_author.py'
+            )
+        )
+        assert author_cfg.test_evaluator == dict(type='SuperSimpleNetAuthorMetric')
+
     def test_official_perlin_mask_is_binary(self):
         generator = AnomalyGenerator(threshold=0.2)
         torch.manual_seed(42)
@@ -132,3 +149,17 @@ class TestSuperSimpleNetDetector(TestCase):
 
         assert mask.shape == (2, 1, 16, 16)
         assert set(mask.unique().tolist()).issubset({0.0, 1.0})
+
+
+def test_author_normalization_uses_one_float32_range_per_field():
+    from baoiad.evaluation.supersimplenet_author_metric import normalize_release_predictions
+
+    heatmaps = torch.tensor([[[0., 2.]], [[4., 8.]]], dtype=torch.float64)
+    classification = torch.tensor([0.1, 0.3, 0.6], dtype=torch.float64)
+    segmentation = torch.tensor([-2., 2., 6.], dtype=torch.float64)
+    maps, scores, maxima = normalize_release_predictions(heatmaps, classification, segmentation)
+
+    assert maps.dtype == scores.dtype == maxima.dtype == torch.float32
+    torch.testing.assert_close(maps, torch.tensor([[[0., 0.25]], [[0.5, 1.]]]), rtol=0, atol=0)
+    torch.testing.assert_close(scores, torch.tensor([0., 0.40000003576278687, 1.]), rtol=0, atol=0)
+    torch.testing.assert_close(maxima, torch.tensor([0., 0.5, 1.]), rtol=0, atol=0)

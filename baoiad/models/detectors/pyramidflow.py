@@ -650,7 +650,8 @@ class PyramidFlowCore(nn.Module):
                  vn_dims: Tuple[int, ...] = (0, 1),
                  batch_size: int = 2,
                  save_memory: bool = False,
-                 pyramid_downsample_mode: str = 'nearest'):
+                 pyramid_downsample_mode: str = 'nearest',
+                 pretrained_encoder: bool = True):
         super().__init__()
         assert num_level >= 2
         self.channel = channel
@@ -658,7 +659,7 @@ class PyramidFlowCore(nn.Module):
 
         # Build encoder
         if encoder in ['resnet18', 'tv_resnet18']:
-            resnet = _build_pyramidflow_resnet18()
+            resnet = _build_pyramidflow_resnet18() if pretrained_encoder else models.resnet18(weights=None)
             self.inconv = nn.Sequential(
                 resnet.conv1,
                 resnet.bn1,
@@ -722,6 +723,9 @@ class PyramidFlowCore(nn.Module):
         pyramid_out, _ = self.nf.forward(pyramid, logdets)
         return pyramid_out
 
+    def forward(self, imgs: torch.Tensor) -> Tuple[torch.Tensor, ...]:
+        return self.encode_to_latent(imgs)
+
     def predict(self, imgs: torch.Tensor,
                 template: Tuple[torch.Tensor, ...],
                 multi_view: int = 1,
@@ -737,7 +741,7 @@ class PyramidFlowCore(nn.Module):
         Returns:
             Anomaly map (B, 1, H, W)
         """
-        pyramid_out = self.encode_to_latent(imgs)
+        pyramid_out = self(imgs)
 
         if template[0].size(0) == 1 or multi_view == 1:
             pyramid_diff = [(z - t).abs() for z, t in zip(pyramid_out, template)]
@@ -809,6 +813,11 @@ class PyramidFlowDetector(FlowBasedADModel):
                  predict_drop_levels: Optional[Sequence[int]] = None,
                  predict_level_weights: Optional[Sequence[float]] = None,
                  template_pipeline: Optional[Sequence[dict]] = None,
+                 sort_template_by_path: bool = False,
+                 persistent_template_loader: bool = False,
+                 image_score_mode: str = 'mean',
+                 train_encoder_batchnorm: bool = False,
+                 pretrained_encoder: bool = True,
                  data_preprocessor: Optional[dict] = None,
                  init_cfg: Optional[dict] = None,
                  **kwargs):
@@ -824,10 +833,12 @@ class PyramidFlowDetector(FlowBasedADModel):
             batch_size=2,  # Fixed for pair training
             save_memory=save_memory,
             pyramid_downsample_mode=pyramid_downsample_mode,
+            pretrained_encoder=pretrained_encoder,
         )
 
         # Freeze encoder
         self.core.freeze_encoder()
+        self.train_encoder_batchnorm = train_encoder_batchnorm
 
         # Template storage (built from training data during build_memory_bank)
         self.template = None
@@ -839,6 +850,13 @@ class PyramidFlowDetector(FlowBasedADModel):
         self.template_batch_size = 1
         self.template_drop_last = False
         self.template_pipeline = copy.deepcopy(list(template_pipeline)) if template_pipeline is not None else None
+        self.sort_template_by_path = sort_template_by_path
+        self.persistent_template_loader = persistent_template_loader
+        self._template_loader = None
+        self._template_loader_source = None
+        if image_score_mode not in ('mean', 'max'):
+            raise ValueError("image_score_mode must be 'mean' or 'max'.")
+        self.image_score_mode = image_score_mode
         self.predict_resize_to_input = bool(predict_resize_to_input)
         self.predict_drop_levels = self._normalize_predict_drop_levels(predict_drop_levels, num_level)
         self.predict_level_weights = self._normalize_predict_level_weights(predict_level_weights, num_level)
@@ -934,11 +952,9 @@ class PyramidFlowDetector(FlowBasedADModel):
         img_scores_mean = flat_maps.mean(dim=1)
         img_scores_max = flat_maps.max(dim=1).values
 
-        # Keep the historical default as spatial mean while exposing alternative
-        # score fields for strict diagnostics.
         return build_predict_results(
             data_samples,
-            img_scores_mean,
+            img_scores_max if self.image_score_mode == 'max' else img_scores_mean,
             anomaly_map,
             extra_scores=dict(
                 pred_score_mean=img_scores_mean,
@@ -970,6 +986,9 @@ class PyramidFlowDetector(FlowBasedADModel):
         training loader directly keeps BaoIAD at pair-training batch semantics
         and can skew the latent mean for strict alignment.
         """
+        if self._template_loader is not None and self._template_loader_source is dataloader:
+            return self._template_loader
+
         source_dataset = getattr(dataloader, 'dataset', None)
         if source_dataset is None:
             raise TypeError('Template dataloader must expose a dataset.')
@@ -981,11 +1000,15 @@ class PyramidFlowDetector(FlowBasedADModel):
         num_workers = int(getattr(dataloader, 'num_workers', 0) or 0)
         persistent_workers = bool(getattr(dataloader, 'persistent_workers', False)) if num_workers > 0 else False
         collate_fn = getattr(dataloader, 'collate_fn', None)
+        sampler = None
+        if self.sort_template_by_path:
+            sampler = sorted(range(len(dataset)), key=lambda index: dataset.get_data_info(index)['img_path'])
 
         loader_kwargs = dict(
             dataset=dataset,
             batch_size=self.template_batch_size,
             shuffle=False,
+            sampler=sampler,
             num_workers=num_workers,
             collate_fn=collate_fn,
             pin_memory=bool(getattr(dataloader, 'pin_memory', False)),
@@ -1012,7 +1035,11 @@ class PyramidFlowDetector(FlowBasedADModel):
             if prefetch_factor is not None:
                 loader_kwargs['prefetch_factor'] = prefetch_factor
 
-        return DataLoader(**loader_kwargs)
+        loader = DataLoader(**loader_kwargs)
+        if self.persistent_template_loader:
+            self._template_loader = loader
+            self._template_loader_source = dataloader
+        return loader
 
     @staticmethod
     def _extract_template_inputs(data_batch: Any, device: torch.device) -> torch.Tensor:
@@ -1078,7 +1105,8 @@ class PyramidFlowDetector(FlowBasedADModel):
     def train(self, mode: bool = True):
         """Override train to keep encoder frozen."""
         super().train(mode)
-        self.core.freeze_encoder()
+        if not self.train_encoder_batchnorm:
+            self.core.inconv.eval()
         return self
 
 

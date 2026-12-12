@@ -95,9 +95,10 @@ class FastFlowDetector(FlowBasedADModel):
             )
         return nodes
 
-    @torch.no_grad()
     def extract_features(self, x):
-        features = self.backbone(x)
+        # Freeze the feature extractor, not the trainable affine LayerNorms.
+        with torch.no_grad():
+            features = self.backbone(x)
         return [self.norms[i](feat) for i, feat in enumerate(features)]
 
     def forward(self, inputs, data_samples=None, mode='tensor'):

@@ -12,6 +12,11 @@ from baoiad.models.predict_utils import build_predict_results
 from baoiad.registry import MODELS
 
 
+OFFICIAL_RD4AD_COMMIT = '6554076872c65f8784f6ece8cfb39ce77e1aee12'
+OFFICIAL_WRN50_OCBE_WIDTH = 128
+LEGACY_BAOIAD_OCBE_WIDTH = 64
+
+
 # ========== Utility convolutions ==========
 def conv3x3(in_planes, out_planes, stride=1, groups=1, dilation=1):
     return nn.Conv2d(in_planes, out_planes, kernel_size=3, stride=stride,
@@ -161,28 +166,45 @@ class OCBE(nn.Module):
     stride=2 for spatial alignment of multi-scale features.
     """
 
-    def __init__(self, block=Bottleneck, layers=3, width_per_group=64, norm_layer=None):
+    def __init__(self, block=Bottleneck, layers=3,
+                 width_per_group=LEGACY_BAOIAD_OCBE_WIDTH, norm_layer=None):
         super().__init__()
         if norm_layer is None:
             norm_layer = nn.BatchNorm2d
         self._norm_layer = norm_layer
+        self.groups = 1
         self.base_width = width_per_group
+        self.inplanes = 256 * block.expansion
+        self.dilation = 1
+
+        if self.base_width == OFFICIAL_WRN50_OCBE_WIDTH:
+            # Preserve the fixed official RD4AD module construction order.
+            # This order is part of the seeded initial-state identity.
+            self.bn_layer = self._make_layer(block, 512, layers, stride=2)
 
         # Spatial alignment convolutions (conv3x3 with stride 2)
         # f1: 256 channels -> downsample 2x -> 512 -> downsample 2x -> 1024
         self.conv1 = conv3x3(64 * block.expansion, 128 * block.expansion, 2)  # 256->512
         self.bn1 = norm_layer(128 * block.expansion)
+        if self.base_width == OFFICIAL_WRN50_OCBE_WIDTH:
+            self.relu = nn.ReLU(inplace=True)
         self.conv2 = conv3x3(128 * block.expansion, 256 * block.expansion, 2)  # 512->1024
         self.bn2 = norm_layer(256 * block.expansion)
         # f2: 512 channels -> downsample 2x -> 1024
         self.conv3 = conv3x3(128 * block.expansion, 256 * block.expansion, 2)  # 512->1024
         self.bn3 = norm_layer(256 * block.expansion)
-        self.relu = nn.ReLU(inplace=True)
+        if self.base_width == LEGACY_BAOIAD_OCBE_WIDTH:
+            self.relu = nn.ReLU(inplace=True)
 
-        # Reduce: concat [1024, 1024, 1024] = 3072 -> 2048 using Bottleneck layers
-        self.inplanes = 256 * block.expansion  # Will be multiplied by 3 in _make_layer
-        self.dilation = 1
-        self.bn_layer = self._make_layer(block, 512, layers, stride=2)
+        if self.base_width == LEGACY_BAOIAD_OCBE_WIDTH:
+            # Retain the d2cd6b0 construction order and exact state-dict layout
+            # so its width-64 checkpoints remain loadable in explicit legacy mode.
+            self.bn_layer = self._make_layer(block, 512, layers, stride=2)
+        else:
+            # The fixed official source registers these unused modules. They do
+            # not enter forward(), but affect state identity and seeded RNG use.
+            self.conv4 = conv1x1(1024 * block.expansion, 512 * block.expansion, 1)
+            self.bn4 = norm_layer(512 * block.expansion)
 
         # Weight initialization
         for m in self.modules():
@@ -205,12 +227,13 @@ class OCBE(nn.Module):
                 norm_layer(planes * block.expansion),
             )
         layers = [block(self.inplanes * 3, planes, stride, downsample,
-                        base_width=self.base_width, dilation=previous_dilation,
-                        norm_layer=norm_layer)]
+                        groups=self.groups, base_width=self.base_width,
+                        dilation=previous_dilation, norm_layer=norm_layer)]
         self.inplanes = planes * block.expansion
         for _ in range(1, blocks):
-            layers.append(block(self.inplanes, planes, base_width=self.base_width,
-                                dilation=self.dilation, norm_layer=norm_layer))
+            layers.append(block(self.inplanes, planes, groups=self.groups,
+                                base_width=self.base_width, dilation=self.dilation,
+                                norm_layer=norm_layer))
         return nn.Sequential(*layers)
 
     def forward(self, feats):
@@ -233,8 +256,10 @@ class ReverseDistillation(KnowledgeDistillationADModel):
     """
 
     def __init__(self, backbone='wide_resnet50_2', loss=dict(type='CosineDistanceLoss'),
+                 ocbe_width_per_group=LEGACY_BAOIAD_OCBE_WIDTH,
                  smooth_sigma=4.0, smooth_kernel_size=None,
                  anomaly_map_mode='add', smoothing_backend='scipy',
+                 reference_score_precision='float32',
                  data_preprocessor=None, init_cfg=None, **kwargs):
         super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
         self.smooth_sigma = smooth_sigma
@@ -255,6 +280,32 @@ class ReverseDistillation(KnowledgeDistillationADModel):
                 f'Unsupported smoothing_backend={smoothing_backend!r}. '
                 "Use 'scipy' or 'torchvision'.")
         self.smoothing_backend = smoothing_backend
+        if reference_score_precision not in {'float32', 'float64'}:
+            raise ValueError(
+                'reference_score_precision must be float32 for the native '
+                'BaoIAD scoring path or float64 for the fixed official '
+                f'reference recipe; got {reference_score_precision!r}.')
+        if reference_score_precision == 'float64':
+            if smoothing_backend != 'scipy':
+                raise ValueError('The RD4AD float64 recipe requires SciPy smoothing.')
+            if self.anomaly_map_mode != 'add':
+                raise ValueError(
+                    "reference_score_precision='float64' requires "
+                    "anomaly_map_mode='add'.")
+            if smooth_sigma != 4.0:
+                raise ValueError(
+                    "reference_score_precision='float64' requires "
+                    'smooth_sigma=4.0 for the fixed official recipe.')
+        self.reference_score_precision = reference_score_precision
+        if ocbe_width_per_group not in {
+            OFFICIAL_WRN50_OCBE_WIDTH,
+            LEGACY_BAOIAD_OCBE_WIDTH,
+        }:
+            raise ValueError(
+                'ocbe_width_per_group must be 128 for the fixed official RD4AD '
+                'WRN50 structure or 64 for explicit BaoIAD legacy compatibility; '
+                f'got {ocbe_width_per_group!r}.')
+        self.ocbe_width_per_group = ocbe_width_per_group
         # Auto-compute kernel size from sigma (matching anomalib)
         if smooth_kernel_size is None:
             self.smooth_kernel_size = 2 * int(4.0 * smooth_sigma + 0.5) + 1
@@ -266,9 +317,43 @@ class ReverseDistillation(KnowledgeDistillationADModel):
                             out_indices=(1, 2, 3), frozen=True)
         self.teacher = MODELS.build(backbone)
 
-        self.ocbe = OCBE(Bottleneck, layers=3, width_per_group=64)
+        self.ocbe = OCBE(
+            Bottleneck,
+            layers=3,
+            width_per_group=self.ocbe_width_per_group,
+        )
         self.student = StudentDecoder(DeBottleneck, layers=(3, 4, 6), width_per_group=128)
         self.loss_fn = MODELS.build(loss)
+
+    def load_state_dict(self, state_dict, strict=True, assign=False):
+        """Load only checkpoints whose OCBE width matches this model.
+
+        BaoIAD checkpoints produced before the official-structure correction use
+        a 64-wide OCBE.  PyTorch cannot map those tensors into the official
+        128-wide OCBE.  Detect the identity mismatch before delegating to
+        ``nn.Module`` so callers cannot accidentally treat ``strict=False`` as
+        a conversion mechanism.
+        """
+        key = 'ocbe.bn_layer.0.conv1.weight'
+        checkpoint_key = next(
+            (candidate for candidate in state_dict
+             if candidate == key or candidate.endswith(f'.{key}')),
+            None,
+        )
+        if checkpoint_key is not None:
+            checkpoint_shape = tuple(state_dict[checkpoint_key].shape)
+            model_shape = tuple(self.ocbe.bn_layer[0].conv1.weight.shape)
+            if checkpoint_shape != model_shape:
+                raise RuntimeError(
+                    'ReverseDistillation OCBE checkpoint structure mismatch: '
+                    f'checkpoint {checkpoint_key} has shape {checkpoint_shape}, '
+                    'model expects '
+                    f'{model_shape} (ocbe_width_per_group='
+                    f'{self.ocbe_width_per_group}). Legacy BaoIAD width-64 '
+                    'checkpoints must be loaded into a model explicitly created '
+                    'with ocbe_width_per_group=64; they are not converted to the '
+                    'official width-128 structure.')
+        return super().load_state_dict(state_dict, strict=strict, assign=assign)
 
     def extract_teacher_feats(self, x):
         with torch.no_grad():
@@ -357,6 +442,34 @@ class ReverseDistillation(KnowledgeDistillationADModel):
         )
         return anomaly_map_4d.squeeze(1)
 
+    @staticmethod
+    def _compute_reference_score_map(
+        teacher_features: list[torch.Tensor],
+        student_features: list[torch.Tensor],
+        image_size: tuple[int, int],
+    ) -> torch.Tensor:
+        """Reproduce the official ADD/NumPy-float64/SciPy scoring recipe."""
+        from scipy.ndimage import gaussian_filter
+
+        batch_size = teacher_features[0].shape[0]
+        anomaly_map = np.zeros((batch_size, *image_size), dtype=np.float64)
+        for teacher_feature, student_feature in zip(
+                teacher_features, student_features, strict=True):
+            distance_map = 1 - F.cosine_similarity(teacher_feature, student_feature)
+            distance_map = F.interpolate(
+                distance_map.unsqueeze(1),
+                size=image_size,
+                mode='bilinear',
+                align_corners=True,
+            ).squeeze(1)
+            anomaly_map += distance_map.detach().cpu().numpy()
+
+        smoothed = np.stack([
+            gaussian_filter(sample, sigma=4.0, truncate=4.0, mode='reflect')
+            for sample in anomaly_map
+        ])
+        return torch.from_numpy(smoothed)
+
     def forward(self, inputs, data_samples=None, mode='tensor'):
         if isinstance(inputs, (list, tuple)):
             inputs = torch.stack(inputs)
@@ -367,13 +480,22 @@ class ReverseDistillation(KnowledgeDistillationADModel):
         if mode == 'loss':
             return {'loss': self._flatten_cosine_loss(feats_t, feats_s)}
         elif mode == 'predict':
-            score_map = self._compute_anomaly_map(
-                feats_t,
-                feats_s,
-                image_size=inputs.shape[-2:],
-            )
-            score_map = self._smooth_anomaly_map(score_map)
-            img_scores = score_map.view(score_map.shape[0], -1).max(dim=1).values
+            if self.reference_score_precision == 'float64':
+                score_map = self._compute_reference_score_map(
+                    feats_t,
+                    feats_s,
+                    image_size=inputs.shape[-2:],
+                )
+                img_scores = torch.from_numpy(
+                    score_map.numpy().reshape(score_map.shape[0], -1).max(axis=1))
+            else:
+                score_map = self._compute_anomaly_map(
+                    feats_t,
+                    feats_s,
+                    image_size=inputs.shape[-2:],
+                )
+                score_map = self._smooth_anomaly_map(score_map)
+                img_scores = score_map.view(score_map.shape[0], -1).max(dim=1).values
 
             return build_predict_results(data_samples, img_scores, score_map)
         return feats_s

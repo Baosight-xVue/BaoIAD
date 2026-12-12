@@ -8,7 +8,7 @@ version = "1.1.0"
 description = "BaoIAD: Unified Industrial Anomaly Detection Benchmark (OpenMMLab style)"
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 authors = [
     {name = "Chenjie Xu"},
     {name = "Yang Zhang"},
@@ -40,9 +40,22 @@ dependencies = [
     "numpy",
 ]
 
+[project.scripts]
+baoiad = "baoiad.deploy.cli:main"
+
 [project.optional-dependencies]
+export-onnx = ["onnx>=1.16", "onnxscript>=0.3", "onnxruntime>=1.20"]
+export-onnx-cuda = ["onnx>=1.16", "onnxscript>=0.3", "onnxruntime-gpu>=1.20"]
+export-openvino = ["onnx>=1.16", "onnxscript>=0.3", "openvino>=2024.0"]
+export-tensorrt = ["onnx>=1.16", "onnxscript>=0.3", "tensorrt-cu12>=10"]
+export-coreml = ["coremltools>=8"]
+export-coreai = ["coreai-torch==0.4.4; python_version >= '3.11'"]
+anomalib = ["anomalib @ git+https://github.com/open-edge-platform/anomalib.git@0cc8e6331a2a667fdb286b981d335393dc846383", "timm==1.0.22"]
+local-vlm = ["transformers>=4.45,<5", "accelerate", "sentencepiece"]
 dev = [
     "pytest",
+    "scikit-image",
+    "tifffile",
     "ruff",
     "pre-commit",
     "tomli>=2.0; python_version < '3.11'",
@@ -61,9 +74,9 @@ all = [
 [project.urls]
 Homepage = "https://github.com/Baosight-xVue/BaoIAD"
 Repository = "https://github.com/Baosight-xVue/BaoIAD"
-Documentation = "https://baoiad.readthedocs.io/en/latest/"
+Documentation = "https://baoiad.readthedocs.io/en/osp-baoiad-1.1.0/"
 Issues = "https://github.com/Baosight-xVue/BaoIAD/issues"
-Changelog = "https://github.com/Baosight-xVue/BaoIAD/blob/master/docs/en/notes/changelog.md"
+Changelog = "https://github.com/Baosight-xVue/BaoIAD/blob/osp/baoiad-1.1.0/docs/en/notes/changelog.md"
 
 [tool.setuptools.packages.find]
 include = ["baoiad*"]

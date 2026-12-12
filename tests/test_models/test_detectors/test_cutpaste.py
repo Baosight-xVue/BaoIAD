@@ -147,7 +147,7 @@ class TestCutPasteDetector(TestCase):
         inner_dataset = _InputDataset(length=5, H=32, W=32)
         loader = DataLoader(_RepeatDataset(inner_dataset, times=4), batch_size=2, shuffle=True)
 
-        model.fit(loader)
+        model.build_memory_bank(loader)
 
         assert model._last_fit_num_samples == len(inner_dataset)
         assert model._gde_mean.shape == (8,)

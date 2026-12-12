@@ -1,0 +1,10 @@
+include CITATION.cff NOTICE
+include docs/v1_0_0_compatibility.json
+include .github/constraints/ci-cpu.txt
+recursive-include baoiad *.py
+recursive-include configs *.py *.md
+recursive-include tools *.py *.sh
+recursive-include examples *.ipynb *.py *.sh *.md
+prune paper
+prune examples/custom_method/demo_data
+global-exclude *.py[cod] .DS_Store

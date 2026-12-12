@@ -50,3 +50,20 @@ class TestRegistries:
 
     def test_loop_registration(self):
         assert LOOPS.get("ADTestLoop") is not None
+
+
+    def test_default_detector_registrations(self):
+        from mmengine.config import Config
+
+        from baoiad.method_inventory import method_slugs
+        from tools.benchmark import find_config
+
+        for slug in method_slugs():
+            config = Config.fromfile(find_config(slug))
+            assert MODELS.get(config.model.type) is not None, slug
+
+    def test_statistical_fitting_registration(self):
+        from baoiad.registry import RUNNERS
+
+        assert LOOPS.get("StatisticalFitLoop") is not None
+        assert RUNNERS.get("StatisticalFitRunner") is not None

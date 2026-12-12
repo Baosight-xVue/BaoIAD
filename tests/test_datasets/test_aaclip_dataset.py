@@ -95,3 +95,26 @@ def test_aaclip_json_dataset_remaps_official_visa_paths(tmp_path):
     sample = dataset[0]
     assert sample['data_samples'].gt_label == 1
     assert tuple(sample['data_samples'].gt_mask.shape) == (8, 8)
+
+
+def test_aaclip_json_dataset_preserves_existing_author_visa_paths(tmp_path):
+    image_path = 'candle/Data/Images/Anomaly/000.png'
+    mask_path = 'candle/Data/Masks/Anomaly/000.png'
+    for relative in (image_path, mask_path, 'candle/test/bad/000.png',
+                     'candle/ground_truth/bad/000.png'):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.new('L', (8, 8), 255 if relative == mask_path else 0).save(path)
+
+    metadata_path = tmp_path / 'visa.jsonl'
+    metadata_path.write_text(json.dumps(dict(
+        image_path=image_path, mask_path=mask_path, label=1, class_name='candle',
+    )) + '\n')
+    dataset = AACLIPJsonDataset(
+        data_root=str(tmp_path), metadata_path=str(metadata_path),
+        dataset_name='VisA', img_size=8,
+    )
+    data_info = dataset.get_data_info(0)
+    assert data_info['img_path'] == str(tmp_path / image_path)
+    assert data_info['gt_mask_path'] == str(tmp_path / mask_path)
+    assert dataset[0]['data_samples'].gt_mask.sum() == 64

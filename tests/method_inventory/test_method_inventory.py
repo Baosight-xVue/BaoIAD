@@ -18,7 +18,7 @@ def _load_inventory_module():
     return module
 
 
-def test_inventory_matches_37_method_contract():
+def test_inventory_matches_51_method_contract():
     inventory = _load_inventory_module()
     assert inventory.validate_inventory(ROOT) == []
 
@@ -48,4 +48,4 @@ def test_cli_default_path_passes(capsys):
 
     captured = capsys.readouterr()
     assert 'PASS method inventory validation' in captured.out
-    assert 'method entries: 37' in captured.out
+    assert 'method entries: 51' in captured.out

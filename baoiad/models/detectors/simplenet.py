@@ -206,6 +206,7 @@ class SimpleNetDetector(DiscriminatorADModel):
                  dsc_layers=2, dsc_hidden=1024,
                  pre_proj=1, proj_layer_type=0,
                  strict: bool = False,
+                 author_backbone_probe: bool = False,
                  image_size: Optional[int | tuple[int, int]] = None,
                  gaussian_sigma: float = 4.0,
                  data_preprocessor=None, init_cfg=None, **kwargs):
@@ -215,6 +216,15 @@ class SimpleNetDetector(DiscriminatorADModel):
             backbone = dict(type='FeatureExtractor', backbone_name=backbone,
                             out_indices=(2, 3), frozen=True)
         self.feature_extractor = MODELS.build(backbone)
+        if author_backbone_probe:
+            if image_size is None:
+                raise ValueError('The SimpleNet author backbone probe requires image_size.')
+            spatial_size = (image_size, image_size) if isinstance(image_size, int) else image_size
+            with torch.no_grad():
+                value = self.feature_extractor.stem.train()(torch.ones(1, 3, *spatial_size))
+                for layer in self.feature_extractor.layers:
+                    value = layer.train()(value)
+                self.feature_extractor.eval()
         ch = self.feature_extractor.channels  # (layer2_ch, layer3_ch)
 
         # Patch maker for neighborhood aggregation

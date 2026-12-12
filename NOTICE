@@ -1,0 +1,5 @@
+Optional numerical implementations: Anomalib, Intel Corporation and contributors, commit 0cc8e6331a2a667fdb286b981d335393dc846383, Apache License 2.0. The optional dependency retains its LICENSE/SPDX and embedded upstream notices. BaoIAD adapters, lifecycle loops and task scripts were authored for this integration; see Git history.
+
+Author repositories are protocol evidence, not copied source. Some have GPL, non-commercial, absent or unverified licenses. CFM/L2BT custom non-commercial terms, RAD non-commercial terms, SuperADD CC-BY-NC terms and method-specific model/data terms remain recorded separately. This integration does not grant permission to redistribute restricted author code, weights or datasets. No restricted author source was vendored into baoiad.
+
+MH-PatchCore source credits NickF93; CS-Flow adapted files include upstream MIT notices; GeneralAD/FoundAD/INPFormer/AnomalyVFM author attributions remain in the pinned dependency. Consult source/protocol records and the original licenses before distribution.

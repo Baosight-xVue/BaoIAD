@@ -41,6 +41,9 @@ _sanitize_text = gpu_runner._sanitize_text
 
 
 def _commit() -> str:
+    # Synthetic negative fixtures also run from extracted release archives.
+    if not (ROOT / ".git").exists():
+        return "0" * 40
     result = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         cwd=ROOT,

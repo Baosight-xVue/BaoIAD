@@ -15,7 +15,9 @@ from typing import Dict, List, Optional, Sequence
 import cv2
 import numpy as np
 from mmengine.dataset import BaseDataset
+from mmengine.registry import FUNCTIONS
 from PIL import Image
+from torch.utils.data import get_worker_info
 from torchvision import transforms as T
 from baoiad.models.detectors.nsa import (
     CV2_MIXED_CLONE,
@@ -35,6 +37,13 @@ from baoiad.models.detectors.nsa import (
     MIN_OVERLAP_PCT,
 )
 from baoiad.registry import DATASETS
+
+
+@FUNCTIONS.register_module()
+def nsa_author_worker_init(worker_id: int) -> None:
+    """Use the seed assigned by the PyTorch DataLoader for NumPy synthesis."""
+    worker = get_worker_info()
+    np.random.seed(worker.seed % (2**32))
 
 
 @DATASETS.register_module(force=True)
@@ -59,12 +68,14 @@ class NSATrainDataset(BaseDataset):
         use_logistic_labels: bool = True,
         pipeline: Optional[List[dict]] = None,
         multi_class: bool = False,
+        author_source_init: bool = False,
         **kwargs,
     ) -> None:
         del multi_class  # NSA trains per category, but keep signature benchmark-compatible.
         self.cls_names = cls_names if cls_names else list(self.ALL_CATEGORIES)
         self.anomaly_ratio = float(anomaly_ratio)
         self.use_logistic_labels = bool(use_logistic_labels)
+        self.author_source_init = author_source_init
 
         if not hasattr(Image, 'ANTIALIAS'):
             Image.ANTIALIAS = Image.Resampling.LANCZOS  # type: ignore[attr-defined]
@@ -90,6 +101,12 @@ class NSATrainDataset(BaseDataset):
         self._image_cache: Dict[int, Image.Image] = {}
 
         super().__init__(data_root=data_root, pipeline=pipeline or [], **kwargs)
+
+    def full_init(self) -> None:
+        super().full_init()
+        if self.author_source_init:
+            # The author samples the initial source in the parent dataset.
+            self._ensure_class_state()
 
     def load_data_list(self) -> List[Dict]:
         data_list: List[Dict] = []

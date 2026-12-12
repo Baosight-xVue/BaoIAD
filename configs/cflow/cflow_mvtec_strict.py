@@ -11,6 +11,9 @@ _base_ = [
 
 data_root = 'data/mvtec_ad'
 
+# The author's fresh launcher seeds all RNGs from Unix time in seconds.
+author_reference_seed_from_time = True
+
 cflow_input_size_map = dict(
     bottle=512,
     cable=256,
@@ -30,36 +33,38 @@ cflow_input_size_map = dict(
 )
 
 train_pipeline = [
-    dict(type='LoadImage'),
-    dict(type='LoadMask'),
+    dict(type='LoadImage', backend='pil'),
+    dict(type='LoadMask', backend='pil', to_binary=False),
     dict(
         type='CFlowOfficialTransform',
         size_map=cflow_input_size_map,
         default_size=256,
+        author_mvtec=True,
         train=True,
     ),
-    dict(type='NormalizeAD'),
     dict(type='PackADInputs'),
 ]
 
 test_pipeline = [
-    dict(type='LoadImage'),
-    dict(type='LoadMask'),
+    dict(type='LoadImage', backend='pil'),
+    dict(type='LoadMask', backend='pil', to_binary=False),
     dict(
         type='CFlowOfficialTransform',
         size_map=cflow_input_size_map,
         default_size=256,
+        author_mvtec=True,
         train=False,
     ),
-    dict(type='NormalizeAD'),
     dict(type='PackADInputs'),
 ]
 
 train_dataloader = dict(
     batch_size=32,
+    drop_last=True,
     num_workers=4,
-    persistent_workers=True,
-    sampler=dict(type='DefaultSampler', shuffle=True),
+    persistent_workers=False,
+    sampler=dict(type='PersistentShuffleSampler', shuffle=True, round_up=False),
+    worker_init_fn=dict(type='keep_torch_worker_seed'),
     dataset=dict(
         type='MVTecADDataset',
         data_root=data_root,
@@ -73,7 +78,7 @@ train_dataloader = dict(
 test_dataloader = dict(
     batch_size=32,
     num_workers=4,
-    persistent_workers=True,
+    persistent_workers=False,
     sampler=dict(type='DefaultSampler', shuffle=False),
     dataset=dict(
         type='MVTecADDataset',
@@ -93,6 +98,7 @@ model = dict(
         type='FeatureExtractor',
         backbone_name='wide_resnet50_2',
         pretrained=True,
+        include_classifier=False,
         out_indices=(2, 3, 4),
         frozen=True,
     ),
@@ -100,9 +106,11 @@ model = dict(
     clamp_alpha=1.9,
     condition_dim=128,
     permute_soft=True,
+    author_protocol=True,
     fiber_batch_size=256,
     reference_repo='.refs/cflow-ad',
     require_official_reference=True,
+    cohort_normalization=True,
 )
 
 optim_wrapper = dict(
@@ -126,11 +134,17 @@ train_cfg = dict(
 val_cfg = dict(type='ADValLoop')
 test_cfg = dict(type='ADTestLoop')
 
-val_evaluator = dict(type='AnomalyDetectionMetric')
+val_evaluator = dict(metrics=[dict(
+    type='AnomalyDetectionMetric', gt_mask_nonzero_is_anomaly=True, cflow_release_pro=True,
+)])
 test_evaluator = val_evaluator
 
 benchmark_result_selector = dict(
     mode='best_per_metric',
     metrics=['image_auroc', 'pixel_auroc', 'aupro'],
 )
+default_hooks = dict(checkpoint=dict(
+    type='SafeLoggingCheckpointHook', save_best='ad/pixel_auroc', rule='greater',
+))
+benchmark_preserve_checkpoint_hooks = True
 benchmark_keep_dataloader_workers = True

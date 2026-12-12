@@ -15,29 +15,3 @@ RD++ extends Reverse Distillation with iterative approximation for anomaly detec
 |--------|-------------|
 | [`rdpp_wrn50_256_mvtec_strict.py`](rdpp_wrn50_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`rdpp_wrn50_256_visa.py`](rdpp_wrn50_256_visa.py) | VisA |
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9931±0.0011 | 0.9817±0.0005 | 0.9329±0.0206 | 0.6206±0.1528 | 0.0144±0.0125 | 0.0069±0.0060 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9608 | 0.9855 | — | — | — | — | — | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 11.14 | 89.8 | 256 | predict |
-
-### Alignment note
-
-This method is part of the repo-local BaoIAD inventory under the **Knowledge distillation** family. The [implementation provenance and reproducibility record](../../docs/alignment/rdpp.md) is indexed by the [public method-status manifest](../../docs/alignment/method_status.json). Its manifest validation state is **historical evidence**. Referenced raw evidence is not distributed with this repository. The result tables above are historical repository summaries, not a unified public ranking, and should be interpreted according to that manifest state.
-
-<!-- BaoIAD repo-local evidence: end -->

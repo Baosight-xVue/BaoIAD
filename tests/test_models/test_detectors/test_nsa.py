@@ -1,5 +1,6 @@
 """Tests for NSADetector."""
 
+from pathlib import Path
 from unittest import TestCase
 
 import numpy as np
@@ -10,7 +11,43 @@ import torch.nn as nn
 from baoiad.structures import ADDataSample
 
 import baoiad  # noqa: F401
-from baoiad.registry import MODELS
+from baoiad.registry import MODELS, TRANSFORMS
+from mmcv.transforms import Compose
+from mmengine import Config
+from PIL import Image
+from torchvision.transforms import CenterCrop, InterpolationMode, Normalize, Pad, Resize, ToTensor
+
+
+def test_mvtec_pipeline_preserves_object_coordinates(tmp_path):
+    root = Path(__file__).resolve().parents[3]
+    cfg = Config.fromfile(root / 'configs/nsa/nsa_rn18_256_mvtec_strict.py')
+    image = np.zeros((384, 384, 3), dtype=np.uint8)
+    image[0, 0] = 255
+    image[48:78, 57:96] = 100
+    mask = (image[..., 0] > 0).astype(np.uint8) * 255
+    mask[73, 90] = 128
+    image_path = tmp_path / 'image.png'
+    mask_path = tmp_path / 'mask.png'
+    Image.fromarray(image).save(image_path)
+    Image.fromarray(mask).save(mask_path)
+    packed = Compose([TRANSFORMS.build(transform) for transform in cfg.test_pipeline])(dict(
+        img_path=str(image_path), gt_mask_path=str(mask_path), gt_label=1, cls_name='bottle',
+    ))
+    model = MODELS.build(cfg.model).eval()
+    inputs = packed['inputs'].unsqueeze(0)
+    sample = packed['data_samples']
+    assert inputs.shape[-2:] == (256, 256)
+    reference_input = ToTensor()(Resize(256, InterpolationMode.LANCZOS)(Image.fromarray(image)))
+    reference_mask = ToTensor()(Resize(256, InterpolationMode.NEAREST)(Image.fromarray(mask)))
+    torch.testing.assert_close(inputs[0], reference_input, atol=0, rtol=0)
+    torch.testing.assert_close(sample.gt_mask, reference_mask[0], atol=0, rtol=0)
+    with torch.inference_mode():
+        result, = model(inputs, [sample], mode='predict')
+        normalized = Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])(reference_input)
+        crop = CenterCrop(224)(normalized.unsqueeze(0))
+        probabilities = model.model(crop).sigmoid()
+    torch.testing.assert_close(result.pred_anomaly_map, Pad(16)(probabilities)[0], atol=0, rtol=0)
+    assert result.pred_score == probabilities.mean().item()
 
 
 def _make_data_samples(batch_size, H=256, W=256):

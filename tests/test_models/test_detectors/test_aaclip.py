@@ -238,3 +238,24 @@ class TestAACLIPDetector(TestCase):
         assert len(out) == 2
         assert all(isinstance(sample.pred_score, float) for sample in out)
         assert all(torch.isfinite(sample.pred_anomaly_map).all() for sample in out)
+
+
+def test_loss_components_are_logged_without_changing_the_objective():
+    detector = aaclip_module.AACLIPDetector.__new__(aaclip_module.AACLIPDetector)
+    from mmengine.model import BaseModel
+    BaseModel.__init__(detector)
+    parameter = torch.tensor(2., requires_grad=True)
+    total, logs = detector.parse_losses(dict(loss=parameter.square(), loss_seg=3 * parameter))
+
+    assert total.item() == 4.
+    assert logs['seg_component'].item() == 6.
+    total.backward()
+    assert parameter.grad.item() == 4.
+
+
+def test_heatmap_blur_preserves_constant_patch_scores_at_the_boundary():
+    patch_scores = torch.ones(1, 1, 9, 9)
+
+    blurred = aaclip_module._gaussian_blur_bchw(patch_scores, sigma=1., kernel_size=7)
+
+    torch.testing.assert_close(blurred, patch_scores)

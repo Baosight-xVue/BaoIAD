@@ -167,7 +167,7 @@ class TestMemoryBankHead:
         expected = float(result.pred_anomaly_map.max().item())
         assert result.pred_score == pytest.approx(expected)
 
-    def test_predict_without_reweight_can_use_raw_or_upsampled_source(self, dummy_feats, shifted_feats):
+    def test_predict_without_reweight_can_use_raw_or_upsampled_source(self):
         raw_head = MemoryBankHead(
             coreset_ratio=0.5,
             num_neighbors=1,
@@ -186,15 +186,18 @@ class TestMemoryBankHead:
             reweight_scores=False,
             image_score_source='upsampled',
         )
+        normals = torch.zeros(1, 1, 4, 4)
+        query = normals.clone()
+        query[..., 1, 1] = 4.0
         for test_head in (raw_head, upsampled_head):
-            test_head.collect_features(dummy_feats)
+            test_head.collect_features((normals,))
             test_head.build_memory_bank()
 
-        one_sample_feats = tuple(feat[:1] for feat in shifted_feats)
-        raw_result = raw_head.predict(one_sample_feats, [ADDataSample()])[0]
-        upsampled_result = upsampled_head.predict(one_sample_feats, [ADDataSample()])[0]
+        raw_result = raw_head.predict((query,), [ADDataSample()])[0]
+        upsampled_result = upsampled_head.predict((query,), [ADDataSample()])[0]
 
-        assert raw_result.pred_score != pytest.approx(upsampled_result.pred_score)
+        assert raw_result.pred_score == pytest.approx(4.0)
+        assert upsampled_result.pred_score == pytest.approx(2.25)
         assert torch.isfinite(raw_result.pred_anomaly_map).all()
         assert torch.isfinite(upsampled_result.pred_anomaly_map).all()
 

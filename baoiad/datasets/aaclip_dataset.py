@@ -118,29 +118,35 @@ class AACLIPJsonDataset(BaseDataset):
                 if class_name not in allowed_classes:
                     continue
 
-                # Remap official VisA paths to local BaoIAD format
-                image_path = meta['image_path']
+                image_path = self._resolve_data_path(meta['image_path'])
                 mask_path = meta.get('mask_path', '')
-
-                # Handle official VisA dataset structure -> local BaoIAD structure
-                if '/Data/Images/Normal/' in image_path:
-                    image_path = image_path.replace('/Data/Images/Normal/', '/test/good/')
-                elif '/Data/Images/Anomaly/' in image_path:
-                    image_path = image_path.replace('/Data/Images/Anomaly/', '/test/bad/')
-
-                if mask_path and '/Data/Masks/Anomaly/' in mask_path:
-                    mask_path = mask_path.replace('/Data/Masks/Anomaly/', '/ground_truth/bad/')
-
                 data_list.append(dict(
-                    img_path=os.path.join(self.data_root, image_path),
-                    gt_mask_path=os.path.join(self.data_root, mask_path)
-                    if mask_path
-                    else '',
+                    img_path=image_path,
+                    gt_mask_path=self._resolve_data_path(mask_path) if mask_path else '',
                     gt_label=int(meta['label']),
                     cls_name=class_name,
                     defect_type='good' if int(meta['label']) == 0 else 'anomaly',
                 ))
         return data_list
+
+    def _resolve_data_path(self, relative_path: str) -> str:
+        path = os.path.join(self.data_root, relative_path)
+        if self.dataset_name != 'VisA' or os.path.isfile(path):
+            return path
+
+        # Older BaoIAD dataset exports use the MVTec layout.
+        aliases = {
+            '/Data/Images/Normal/': '/test/good/',
+            '/Data/Images/Anomaly/': '/test/bad/',
+            '/Data/Masks/Anomaly/': '/ground_truth/bad/',
+        }
+        for original, replacement in aliases.items():
+            if original in relative_path:
+                alias = os.path.join(self.data_root, relative_path.replace(original, replacement, 1))
+                if os.path.isfile(alias):
+                    return alias
+                break
+        return path
 
     def __getitem__(self, idx: int) -> Dict:
         if not self._fully_initialized:

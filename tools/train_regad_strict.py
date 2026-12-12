@@ -15,8 +15,8 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 if '--cpu' in sys.argv:
-    os.environ['CUDA_VISIBLE_DEVICES'] = ''
-    os.environ['PYTORCH_MPS_DISABLE'] = '1'
+    from tools.runtime_options import select_cpu
+    select_cpu()
 
 import torch
 import numpy as np
@@ -29,6 +29,7 @@ from mmengine.runner import Runner
 def parse_args():
     parser = argparse.ArgumentParser(description='Train strict RegAD.')
     parser.add_argument('config', help='Train config file path')
+    parser.add_argument('--protocol', choices=('author-reference',), help='Reproduce the configured evaluation behavior.')
     parser.add_argument('--work-dir', help='Working directory to save logs and checkpoints')
     parser.add_argument('--resume', action='store_true', help='Resume from `last_checkpoint` if present')
     parser.add_argument('--cpu', action='store_true', help='Force CPU device')
@@ -148,6 +149,8 @@ def main():
     )
 
     cfg = _load_cfg(args)
+    from tools.test_protocol_guard import enforce_training_protocol
+    enforce_training_protocol(cfg, args.config, args.protocol, validation_loader_key='test_dataloader')
     init_default_scope('baoiad')
 
     work_dir = Path(cfg.work_dir)

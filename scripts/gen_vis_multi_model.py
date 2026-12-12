@@ -1,6 +1,6 @@
-"""Generate multi-model visualization for README.
+"""Compare PatchCore and PaDiM on MVTec AD.
 
-Rows = models (PatchCore, PaDiM, SPADE)
+Rows = models (PatchCore, PaDiM)
 Columns = categories (Bottle, Hazelnut, Tile)
 Each cell: Image | GT | Anomaly Map | Prediction
 All models are memory-bank based — no gradient training needed.
@@ -15,10 +15,9 @@ from matplotlib import cm
 
 os.environ.pop('MMENGINE_DIST_INFO', None)
 
-import baoiad  # noqa: E402 — trigger registry
+import baoiad.registration  # noqa: F401
 from baoiad.models.detectors.patchcore import PatchCore
 from baoiad.models.detectors.padim import PaDiMDetector
-from baoiad.models.detectors.spade import SPADEDetector
 from baoiad.datasets import MVTecADDataset
 from baoiad.datasets.transforms import LoadImage, ResizeAD, ScaleNormalizeAD, PackADInputs
 from baoiad.structures import ADDataSample
@@ -162,18 +161,6 @@ def build_padim(device):
     ).to(device).eval()
 
 
-def build_spade(device):
-    return SPADEDetector(
-        backbone=dict(
-            type='TIMMBackbone', model_name='wide_resnet50_2', pretrained=True,
-            features_only=True, out_indices=(1, 2, 3), frozen=True,
-        ),
-        k=5,
-    ).to(device).eval()
-
-
-# ---------- train, predict, reset ----------
-
 def train_model(model, data_root, category, device):
     loader, n = build_dataloader(data_root, category)
     if isinstance(model, PatchCore):
@@ -219,13 +206,6 @@ def reset_model(model):
         model._features = []
         model.mean = None
         model.cov_inv = None
-    elif isinstance(model, SPADEDetector):
-        model._layer_features = [[], [], []]
-        model._gap_features = []
-        model.memory_bank_0 = None
-        model.memory_bank_1 = None
-        model.memory_bank_2 = None
-        model.memory_bank_gap = None
 
 
 # ---------- main ----------
@@ -240,7 +220,6 @@ def generate_figure(data_root, out_path, device='cuda:0'):
     models_info = [
         ('PatchCore', build_patchcore),
         ('PaDiM', build_padim),
-        ('SPADE', build_spade),
     ]
     categories = [
         ('Bottle', 'bottle', 'broken_large', 0),
@@ -334,4 +313,4 @@ def generate_figure(data_root, out_path, device='cuda:0'):
 
 if __name__ == '__main__':
     generate_figure('data/mvtec_ad',
-                    'resources/vis_examples/anomaly_detection_results.png')
+                    'outputs/visualizations/patchcore_padim.png')

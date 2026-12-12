@@ -40,4 +40,3 @@ class TestViTADStrictTrainHook:
         runner.iter = 10
         hook.before_train_iter(runner, batch_idx=0)
         assert runner.optim_wrapper.optimizer.param_groups[0]['lr'] == 1e-5
-

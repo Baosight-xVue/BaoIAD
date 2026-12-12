@@ -478,3 +478,41 @@ class DRAEMDetector(ReconstructionADModel):
             return build_predict_results(data_samples, img_scores, prob)
 
         return self.reconstruct(inputs)
+
+
+@MODELS.register_module()
+class DRAEMReleaseDetector(DRAEMDetector):
+    """Inference from the two VitjanZ/DRAEM release networks."""
+
+    def reconstruct(self, x):
+        # The original reconstruction decoder returns its convolution output directly.
+        return self.decoder_recon(self.encoder_recon(x))
+
+    def load_author_weights(self, reconstruction, segmentation):
+        """Translate named modules, preserving every released parameter and buffer."""
+        pairs = (
+            (reconstruction, {'encoder':'encoder_recon', 'decoder':'decoder_recon'}),
+            (segmentation, {'encoder_segment':'encoder_disc', 'decoder_segment':'decoder_disc'}),
+        )
+        renamed = {}
+        for state, prefixes in pairs:
+            for source, value in state.items():
+                module, separator, suffix = source.partition('.')
+                if not separator or module not in prefixes:
+                    raise ValueError(f'Unexpected DRAEM weight {source}')
+                # In the release the final convolution is the sole child of a Sequential.
+                if suffix in ('fin_out.0.weight', 'fin_out.0.bias'):
+                    suffix = suffix.replace('fin_out.0.', 'fin_out.')
+                key = f'{prefixes[module]}.{suffix}'
+                if key in renamed:
+                    raise ValueError(f'Duplicate DRAEM weight {key}')
+                renamed[key] = value
+        expected = self.state_dict()
+        if set(expected) != set(renamed):
+            missing = sorted(set(expected) - set(renamed))
+            extra = sorted(set(renamed) - set(expected))
+            raise ValueError(f'DRAEM weight keys differ: missing={missing}, extra={extra}')
+        for key, target in expected.items():
+            if target.shape != renamed[key].shape or target.dtype != renamed[key].dtype:
+                raise ValueError(f'DRAEM weight shape or dtype differs for {key}')
+        self.load_state_dict(renamed, strict=True)

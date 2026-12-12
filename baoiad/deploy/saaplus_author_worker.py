@@ -1,0 +1,177 @@
+"""SAA+ complete-cohort worker for the pinned isolated CPython 3.9 CUDA runtime."""
+
+import ast
+import hashlib
+import importlib.metadata
+import json
+import os
+from pathlib import Path
+import random
+import sys
+from unittest.mock import patch
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(4 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def checked(path, digest):
+    if sha256(path) != digest:
+        raise ValueError(f"SAA+ source bytes changed: {path}")
+    return path
+
+
+def read_json(path):
+    return json.loads(path.read_text())
+
+
+def frozen_function(path, name, namespace):
+    tree = ast.parse(path.read_text())
+    node, = (node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name)
+    exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), "exec"), namespace)
+    return namespace[name]
+
+
+def array_digest(value):
+    import numpy as np
+
+    value = np.asarray(value)
+    return dict(dtype=str(value.dtype), shape=list(value.shape),
+                sha256=hashlib.sha256(value.tobytes()).hexdigest())
+
+
+def run(asset, query, output):
+    if sys.version_info[:3] != (3, 9, 25):
+        raise RuntimeError("SAA+ requires the archived CPython 3.9.25 runtime.")
+    import cv2
+    import numpy as np
+    import torch
+    import torchvision
+    import timm
+
+    if (torch.__version__ != "1.10.0+cu113" or torch.version.cuda != "11.3"
+            or torchvision.__version__ != "0.11.1+cu113" or timm.__version__ != "0.6.13"
+            or np.__version__ != "1.23.5" or cv2.__version__ != "4.7.0"
+            or importlib.metadata.version("matplotlib") != "3.7.3"
+            or torch.cuda.device_count() != 1 or torch.cuda.get_device_capability(0) != (8, 0)):
+        raise RuntimeError("SAA+ requires its pinned dependencies and one visible sm80 GPU.")
+    source = asset / "source"
+    sys.path[:0] = [str(source), str(source / "GroundingDINO"), str(source / "SAM")]
+    import groundingdino
+    extension, = (asset / "extension").glob("_C*.so")
+    groundingdino.__path__.append(str(extension.parent))
+    from groundingdino import _C
+    import SAA
+
+    if (Path(_C.__file__).resolve() != extension.resolve()
+            or Path(sys.modules[SAA.Model.__module__].__file__).resolve() != source / "SAA/model.py"):
+        raise RuntimeError("SAA+ did not import the bound author source and compiled extension.")
+
+    os.chdir(asset / "weights")
+    seed = frozen_function(source / "utils/training_utils.py", "setup_seed",
+                           dict(torch=torch, np=np, random=random))
+    seed(111)
+    loads = {}
+    original_load = torch.nn.Module.load_state_dict
+
+    def observe(module, incoming, *args, **kwargs):
+        result = original_load(module, incoming, *args, **kwargs)
+        name = type(module).__name__
+        if name in ("GroundingDINO", "Sam"):
+            actual = module.state_dict()
+            shared = actual.keys() & incoming.keys()
+            if name in loads or any(actual[k].dtype != incoming[k].dtype
+                                    or not torch.equal(actual[k].cpu(), incoming[k].cpu())
+                                    for k in shared):
+                raise RuntimeError(f"Unexpected SAA+ state load: {name}")
+            loads[name] = (len(incoming), len(shared), sorted(result.missing_keys),
+                           sorted(result.unexpected_keys))
+        return result
+
+    with patch.object(torch.nn.Module, "load_state_dict", observe):
+        model = SAA.Model(
+            dino_config_file=str(source / "GroundingDINO/groundingdino/config/GroundingDINO_SwinT_OGC.py"),
+            dino_checkpoint=str(asset / "weights/groundingdino_swint_ogc.pth"),
+            sam_checkpoint=str(asset / "weights/sam_vit_h_4b8939.pth"),
+            box_threshold=0.1, text_threshold=0.1, out_size=400, device="cuda:0",
+        )
+    if loads != {"GroundingDINO": (940, 939, [], ["label_enc.weight"]), "Sam": (594, 594, [], [])}:
+        raise RuntimeError(f"SAA+ load coverage changed: {loads}")
+    dataset, category = query["dataset"], query["category"]
+    prompts = SAA.build_general_prompts(category) + SAA.manul_prompts[dataset][category]
+    properties = SAA.property_prompts[dataset][category]
+    if json.loads(json.dumps(prompts)) != query["prompts"]["text"] or properties != query["prompts"]["properties"]:
+        raise ValueError("The author prompts differ from the accepted class prompts.")
+    model.set_ensemble_text_prompts(prompts, verbose=False)
+    model.set_property_text_prompts(properties, verbose=False)
+    model = model.to("cuda:0")
+
+    wrn, = (asset / "torch/hub/checkpoints").glob("*.pth")
+    weights = torch.load(wrn, map_location="cpu")
+    consumed = model.visual_saliency_extractor.backbone.state_dict()
+    expected_counters = {row["key"]: row["value"] for row in
+                         read_json(asset / "evidence/wrn-native-load.json")["serialized_counter_casts"]}
+    casts = set()
+    for key, value in consumed.items():
+        weight = weights[key]
+        if value.dtype != weight.dtype:
+            if (key not in expected_counters or value.dtype != torch.int64
+                    or weight.dtype != torch.float32 or value.ndim != 0
+                    or value.item() != expected_counters[key] or weight.item() != expected_counters[key]):
+                raise ValueError(f"Wrong SAA+ WRN counter: {key}")
+            casts.add(key)
+        if not torch.equal(value.cpu(), weight.to(dtype=value.dtype)):
+            raise ValueError(f"Wrong SAA+ WRN state: {key}")
+    if len(consumed) != 258 or len(casts) != 43 or casts != expected_counters.keys():
+        raise ValueError("Incomplete SAA+ WRN state restoration.")
+    del consumed, weights
+
+    raw = frozen_function(asset / "evidence/native_pair_v2_65.py", "raw_bao", {})
+    project = frozen_function(asset / "evidence/release_projection.py", "project_category",
+                              dict(cv2=cv2, np=np))
+    provenance, anomalies, similarities, target_maps = [], [], [], []
+    for row in query["rows"]:
+        image = cv2.imread(str(checked(Path(row["image"]), row["image_sha256"])), cv2.IMREAD_COLOR)
+        if image is None:
+            raise ValueError(f"Could not decode SAA+ image {row['image']}")
+        if row["mask"] is None:
+            mask = np.zeros((image.shape[0], image.shape[0]), dtype=np.float64)
+        else:
+            mask = cv2.imread(str(checked(Path(row["mask"]), row["mask_sha256"])), cv2.IMREAD_GRAYSCALE)
+            if mask is None:
+                raise ValueError(f"Could not decode SAA+ mask {row['mask']}")
+            mask[mask > 0] = 255
+        anomaly, similarity = raw(model, image)
+        # The qualified projection stacks only resized maps. Avoid retaining
+        # native-resolution maps for the duration of a long category.
+        anomalies.append(cv2.resize(anomaly, (400, 400), interpolation=cv2.INTER_CUBIC))
+        similarities.append(cv2.resize(similarity, (400, 400), interpolation=cv2.INTER_CUBIC))
+        target_maps.append(cv2.resize((mask > 0).astype(mask.dtype), (400, 400),
+                                      interpolation=cv2.INTER_NEAREST))
+        provenance.append(dict(raw_bgr=array_digest(image), raw_gt=array_digest(mask),
+                               raw_label=array_digest(np.int64(row["label"])),
+                               raw_anomaly=array_digest(anomaly), raw_similarity=array_digest(similarity)))
+
+    # Same-size OpenCV resize returns a byte-identical copy. Reuse the sealed
+    # routine to preserve stack promotion, extrema and nonfinite behavior.
+    projection = project(anomalies, similarities, target_maps)
+    for i, (row, raw_digests) in enumerate(zip(query["rows"], provenance)):
+        final = dict(final_anomaly=projection["anomaly_maps"][i],
+                     final_similarity=projection["similarity_maps"][i],
+                     final_gt=target_maps[i], final_metric_gt_int64=target_maps[i].astype(np.int64),
+                     final_image_score=np.float64(projection["image_scores"][i]))
+        np.savez(output / f"{i:04d}.npz", **final)
+        raw_digests.update({name: array_digest(value) for name, value in final.items()})
+    (output / "receipt.json").write_text(json.dumps(dict(
+        dataset=dataset, category=category, ids=[row["id"] for row in query["rows"]],
+        fields=provenance, ground_state=loads, wrn_keys=258, wrn_counter_casts=43,
+    ), allow_nan=False))
+
+
+if __name__ == "__main__":
+    asset, query, output = map(Path, sys.argv[1:])
+    run(asset, read_json(query), output)

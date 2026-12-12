@@ -239,7 +239,7 @@ def generate_figure(data_root, out_path, categories, device='cuda:0'):
 
 if __name__ == '__main__':
     data_root = 'data/mvtec_ad'
-    out_path = 'resources/vis_examples/anomaly_detection_results.png'
+    out_path = 'outputs/visualizations/patchcore.png'
     device = 'cuda:0'
 
     categories = [

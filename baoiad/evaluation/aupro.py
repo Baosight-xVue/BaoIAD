@@ -1,13 +1,14 @@
 """AUPRO metric: Area Under the Per-Region Overlap curve.
 
-Implementation aligned with anomalib's global sorting method for better accuracy.
+The generic implementation evaluates every distinct score threshold exactly.
+Method-specific release protocols remain separate functions in this module.
 """
 
 from typing import Sequence
 
 import numpy as np
 from scipy.ndimage import label as connected_components
-from sklearn.metrics import auc
+from sklearn.metrics import auc, roc_curve
 
 
 def _make_global_region_labels(cca: np.ndarray) -> np.ndarray:
@@ -62,11 +63,13 @@ def _coerce_mask_map_sequence(
 
 
 def compute_aupro(gt_masks: np.ndarray | Sequence[np.ndarray], pred_maps: np.ndarray | Sequence[np.ndarray], max_fpr: float = 0.3) -> float:
-    """Compute AUPRO using global sorting method (anomalib-aligned).
+    """Compute the normalized area under the exact PRO-versus-FPR curve.
 
-    This implementation uses a global sorting approach which is:
-    - More accurate (based on actual pixel ordering)
-    - More efficient (O(N log N) vs O(T * N * R) for threshold-based)
+    Every connected ground-truth region receives equal weight. Pixels with the
+    same score enter the thresholded prediction together, so the result does
+    not depend on their array order. Ground-truth components use SciPy's
+    default 2-D cross-shaped structure, i.e. four-connectivity. The curve is
+    linearly interpolated at ``max_fpr`` and normalized by that limit.
 
     Args:
         gt_masks: (N, H, W) binary ground truth masks.
@@ -76,7 +79,12 @@ def compute_aupro(gt_masks: np.ndarray | Sequence[np.ndarray], pred_maps: np.nda
     Returns:
         AUPRO value (normalized to [0, 1]).
     """
+    if not np.isfinite(max_fpr) or not 0 < max_fpr <= 1:
+        raise ValueError('max_fpr must be finite and in the interval (0, 1].')
+
     gt_list, pred_list = _coerce_mask_map_sequence(gt_masks, pred_maps)
+    if any(not np.isfinite(pred_map).all() for pred_map in pred_list):
+        raise ValueError('AUPRO prediction maps must contain only finite values.')
 
     # Step 1: Connected Component Analysis
     cca = []
@@ -116,26 +124,27 @@ def compute_aupro(gt_masks: np.ndarray | Sequence[np.ndarray], pred_maps: np.nda
     pro_change = np.zeros_like(preds_flat)
     pro_change[fg_mask] = 1.0 / region_sizes[labels[fg_mask]]
 
-    # Step 5: Global sort (descending by prediction score)
-    idx = np.argsort(preds_flat)[::-1]
+    # Step 5: Globally sort scores. A stable descending order is useful for
+    # debugging, while the grouped reductions below make ties order-invariant.
+    idx = np.argsort(-preds_flat, kind='stable')
     fp_sorted = fp_change[idx]
     pro_sorted = pro_change[idx]
     preds_sorted = preds_flat[idx]
 
-    # Step 6: Cumulative sums
-    fpr = np.cumsum(fp_sorted) / num_bg
-    pro = np.cumsum(pro_sorted) / num_regions
+    # Step 6: Evaluate one curve point after each complete score group. This is
+    # equivalent to sweeping thresholds just below every distinct score.
+    group_starts = np.r_[0, np.flatnonzero(preds_sorted[1:] != preds_sorted[:-1]) + 1]
+    fp_by_score = np.add.reduceat(fp_sorted, group_starts)
+    pro_by_score = np.add.reduceat(pro_sorted, group_starts)
+    fpr = np.cumsum(fp_by_score) / num_bg
+    pro = np.cumsum(pro_by_score) / num_regions
 
     fpr = np.clip(fpr, 0.0, 1.0)
     pro = np.clip(pro, 0.0, 1.0)
 
-    # Step 7: Remove duplicate thresholds (keep only unique prediction values)
-    keep = np.ones(len(preds_sorted), dtype=bool)
-    keep[:-1] = preds_sorted[:-1] != preds_sorted[1:]
-    fpr = fpr[keep]
-    pro = pro[keep]
-
-    # Prepend zero point
+    # Step 7: The threshold above the largest score selects no pixels. Retain
+    # subsequent duplicate-FPR points because foreground-only score groups form
+    # vertical PRO-curve segments at zero or another fixed FPR.
     fpr = np.concatenate([[0.0], fpr])
     pro = np.concatenate([[0.0], pro])
 
@@ -162,3 +171,143 @@ def compute_aupro(gt_masks: np.ndarray | Sequence[np.ndarray], pred_maps: np.nda
 
     aupro = auc(fpr, pro) / max_fpr
     return float(np.clip(aupro, 0.0, 1.0))
+def compute_simplenet_release_pro(gt_masks, pred_maps) -> float:
+    """Reproduce the released SimpleNet threshold and dilation protocol."""
+    import cv2
+    from sklearn.metrics import auc, roc_curve
+    from skimage.measure import label, regionprops
+
+    masks = np.stack(gt_masks)
+    maps = np.stack(pred_maps)
+    regions = [[region.coords for region in regionprops(label(mask))] for mask in masks]
+    inverse = 1 - masks
+    background = inverse.sum()
+    lower, upper = maps.min(), maps.max()
+    if background <= 0 or upper <= lower or not any(regions):
+        return 0.0
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+    fprs, overlaps = [], []
+    for threshold in np.arange(lower, upper, (upper - lower) / 200):
+        active = maps > threshold
+        fpr = np.logical_and(inverse, active).sum() / background
+        if fpr >= 0.3:
+            continue
+        hits = []
+        for active_map, image_regions in zip(active, regions):
+            if image_regions:
+                dilated = cv2.dilate(active_map.astype(np.uint8), kernel)
+                hits.extend(dilated[coords[:, 0], coords[:, 1]].sum() / len(coords)
+                            for coords in image_regions)
+        fprs.append(fpr)
+        overlaps.append(np.mean(hits))
+    if len(fprs) < 2 or max(fprs) == 0:
+        return 0.0
+    return float(auc(np.asarray(fprs) / max(fprs), overlaps))
+
+
+def compute_cflow_release_pro(gt_masks, pred_maps) -> float:
+    """Reproduce CFlow's descending 1,000-threshold PRO integral."""
+    from skimage.measure import label, regionprops
+
+    masks, maps = _coerce_mask_map_sequence(gt_masks, pred_maps)
+    if not maps:
+        return float('nan')
+    upper = max(score.max() for score in maps)
+    lower = min(score.min() for score in maps)
+    thresholds = upper - np.arange(1000) * ((upper - lower) / 1000)
+    false_positives = np.zeros(1000, dtype=np.int64)
+    background_count = 0
+    region_overlaps = []
+    for mask, scores in zip(masks, maps, strict=True):
+        mask = mask.astype(bool)
+        background = np.sort(scores[~mask])
+        background_count += background.size
+        false_positives += background.size - np.searchsorted(background, thresholds, side='right')
+        for region in regionprops(label(mask, connectivity=2)):
+            min_row, min_col, max_row, max_col = region.bbox
+            region_scores = np.sort(scores[min_row:max_row, min_col:max_col][region.filled_image])
+            hits = region_scores.size - np.searchsorted(region_scores, thresholds, side='right')
+            # Upstream counts in float32, then divides scalar counts by float64 areas.
+            region_overlaps.append(hits.astype(np.float32).astype(np.float64) / region.area)
+
+    if not background_count or not region_overlaps:
+        return float('nan')
+    fpr = false_positives / background_count
+    keep = fpr <= 0.3
+    fpr = fpr[keep]
+    if fpr.size < 2 or fpr[-1] == fpr[0]:
+        return float('nan')
+    per_threshold = np.ascontiguousarray(np.asarray(region_overlaps).T)
+    pro = per_threshold.mean(axis=1)[keep]
+    return float(auc((fpr - fpr[0]) / (fpr[-1] - fpr[0]), pro))
+
+
+
+def compute_nsa_release_pro(gt_masks, pred_maps) -> float:
+    """NSA author's global ROC thresholds and interpolated PRO at FPR 0.30."""
+    import cv2
+
+    masks, maps = _coerce_mask_map_sequence(gt_masks, pred_maps)
+    pixel_labels = np.concatenate([mask.ravel() for mask in masks])
+    pixel_scores = np.concatenate([score.ravel() for score in maps])
+    if not np.any(pixel_labels == 1) or not np.any(pixel_labels == 0):
+        raise ValueError('NSA PRO requires both anomalous and normal pixels.')
+
+    max_fpr = 0.3
+    fpr, _, thresholds = roc_curve(pixel_labels, pixel_scores)
+    end = np.searchsorted(fpr, max_fpr, side='left') + 1
+    fpr = fpr[:end]
+    thresholds = thresholds[:end]
+    cutoff = thresholds[-1]
+    pro = np.zeros_like(fpr)
+    total_components = 0
+    for mask, score in zip(masks, maps, strict=True):
+        num_labels, labels = cv2.connectedComponents(mask.astype(np.uint8))
+        if num_labels > 25:
+            raise ValueError(f'NSA PRO label map has too many components ({num_labels}).')
+        total_components += num_labels - 1
+        for label in range(1, num_labels):
+            region_scores = score[labels == label]
+            region_scores = np.sort(np.where(region_scores < cutoff, 0, region_scores))
+            overlap = region_scores.size - np.searchsorted(region_scores, thresholds, side='left')
+            pro += overlap / region_scores.size
+    pro /= total_components
+
+    if fpr[-1] > max_fpr:
+        pro[-1] = (
+            (max_fpr - fpr[-2]) * pro[-1] + (fpr[-1] - max_fpr) * pro[-2]
+        ) / (fpr[-1] - fpr[-2])
+        fpr[-1] = max_fpr
+    return float(auc(fpr, pro) / max_fpr)
+
+
+def compute_ascending_rescaled_pro(masks, maps, *, steps, background_count=None):
+    """Calculate PRO with ascending thresholds and scaling on the retained FPR range."""
+    from skimage.measure import label, regionprops
+
+    lo, hi = maps.min(), maps.max()
+    if lo == hi:
+        return float('nan')
+    thresholds = np.arange(lo, hi, (hi - lo) / steps).astype(maps.dtype)
+    background_hits = np.zeros(thresholds.size, dtype=np.int64)
+    background_size = 0
+    overlaps = []
+    for mask, scores in zip(masks, maps, strict=True):
+        background = np.sort(scores[~mask])
+        background_size += background.size
+        background_hits += background.size - np.searchsorted(background, thresholds, side='right')
+        for region in regionprops(label(mask)):
+            y, x = region.coords.T
+            region_scores = np.sort(scores[y, x])
+            hits = region_scores.size - np.searchsorted(region_scores, thresholds, side='right')
+            overlaps.append(hits / region.area)
+    if not background_size or not overlaps:
+        return float('nan')
+    fpr = background_hits / (background_size if background_count is None else background_count)
+    keep = fpr < 0.3
+    retained = fpr[keep]
+    if len(retained) < 2 or retained.min() == retained.max():
+        return float('nan')
+    scaled_fpr = (retained - retained.min()) / (retained.max() - retained.min())
+    pro = np.ascontiguousarray(np.asarray(overlaps).T).mean(axis=1)[keep]
+    return float(auc(scaled_fpr, pro))

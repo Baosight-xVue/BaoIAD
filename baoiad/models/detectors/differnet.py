@@ -59,11 +59,14 @@ class SubnetFC(nn.Module):
 class PermuteLayer(nn.Module):
     """Fixed random permutation layer (matches reference implementation)."""
 
-    def __init__(self, dims_in, seed):
+    def __init__(self, dims_in, seed, author_order=False):
         super().__init__()
         self.in_channels = dims_in[0][0]
 
-        rng = np.random.default_rng(seed)
+        self._author_seed = seed if author_order else None
+        # RandomState reproduces the author's np.random.seed / permutation
+        # sequence without resetting the caller's global NumPy RNG.
+        rng = np.random.RandomState(seed) if author_order else np.random.default_rng(seed)
         perm = rng.permutation(self.in_channels)
 
         perm_inv = np.zeros_like(perm)
@@ -72,6 +75,17 @@ class PermuteLayer(nn.Module):
 
         self.register_buffer('perm', torch.LongTensor(perm))
         self.register_buffer('perm_inv', torch.LongTensor(perm_inv))
+
+    def _load_from_state_dict(self, state_dict, prefix, local_metadata, strict,
+                              missing_keys, unexpected_keys, error_msgs):
+        if self._author_seed is not None:
+            order = np.random.RandomState(self._author_seed).permutation(self.in_channels)
+            for name, indices in (('perm', order), ('perm_inv', np.argsort(order))):
+                actual = state_dict.get(prefix + name)
+                if actual is not None and not torch.equal(actual.cpu(), torch.from_numpy(indices)):
+                    raise RuntimeError(f'{prefix + name} does not match the DifferNet author order.')
+        super()._load_from_state_dict(state_dict, prefix, local_metadata, strict,
+                                      missing_keys, unexpected_keys, error_msgs)
 
     def forward(self, x, rev=False):
         if not rev:
@@ -179,7 +193,8 @@ class FlowSequence(nn.Module):
     Returns (z, log_jac_det) tuple to match FrEIA's SequenceINN interface.
     """
 
-    def __init__(self, total_dim, n_coupling_blocks, clamp, fc_internal_size=2048):
+    def __init__(self, total_dim, n_coupling_blocks, clamp, fc_internal_size=2048,
+                 author_order=False):
         super().__init__()
         self.layers = nn.ModuleList()
         self.total_dim = total_dim
@@ -188,7 +203,7 @@ class FlowSequence(nn.Module):
 
         for k in range(n_coupling_blocks):
             # Fixed random permutation seeded by block index
-            self.layers.append(PermuteLayer(dims_in, seed=k))
+            self.layers.append(PermuteLayer(dims_in, seed=k, author_order=author_order))
             # Coupling layer with atan clamping
             # SubnetFC uses default internal_size = 2 * size (matching reference)
             self.layers.append(GlowCouplingLayer(
@@ -242,6 +257,7 @@ class DifferNetDetector(FlowBasedADModel):
                  fc_internal_size=2048,
                  loss_normalize_by_dim=True,
                  test_rotation_mode='random',
+                 author_feature_pyramid=False, author_flow_order=False,
                  scales=((448, 448), (224, 224), (112, 112)),
                  data_preprocessor=None, init_cfg=None, **kwargs):
         super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
@@ -262,6 +278,7 @@ class DifferNetDetector(FlowBasedADModel):
         # Multi-scale configuration
         self.multi_scale = multi_scale
         self.scales = scales
+        self.author_feature_pyramid = author_feature_pyramid
         self.n_transforms = n_transforms
         self.n_train_transforms = n_train_transforms
         self.colorjitter_brightness = colorjitter_brightness
@@ -279,11 +296,14 @@ class DifferNetDetector(FlowBasedADModel):
             -mean / std for mean, std in zip((123.675, 116.28, 103.53), (58.395, 57.12, 57.375))
         )
 
-        # Determine feature dimension: run full backbone → GAP → 256-dim per scale
-        with torch.no_grad():
-            dummy = torch.randn(1, 3, 448, 448)
-            feat = self.backbone_features(dummy)
-            single_dim = feat.shape[1]  # 256 for AlexNet
+        # The author knows the AlexNet feature dimension before constructing
+        # the flow, so a random shape probe must not shift the coupling RNG.
+        if author_flow_order:
+            single_dim = 256
+        else:
+            with torch.no_grad():
+                dummy = torch.randn(1, 3, 448, 448)
+                single_dim = self.backbone_features(dummy).shape[1]
         n_scales = len(scales) if multi_scale else 1
         total_dim = single_dim * n_scales  # 768 for 3 scales
 
@@ -293,6 +313,7 @@ class DifferNetDetector(FlowBasedADModel):
             n_coupling_blocks,
             clamp,
             fc_internal_size=fc_internal_size,
+            author_order=author_flow_order,
         )
 
     @torch.no_grad()
@@ -305,6 +326,9 @@ class DifferNetDetector(FlowBasedADModel):
     def extract_features(self, x):
         """Extract multi-scale features from backbone, GAP + concat."""
         if self.multi_scale:
+            if self.author_feature_pyramid:
+                views = [x] + [F.interpolate(x, size=scale, mode='nearest') for scale in self.scales[1:]]
+                return torch.cat([self.backbone_features(view).mean(dim=(2, 3)) for view in views], dim=1)
             pooled = []
             for scale in self.scales:
                 x_scaled = F.interpolate(x, size=scale, mode='bilinear',
@@ -363,6 +387,21 @@ class DifferNetDetector(FlowBasedADModel):
     def forward(self, inputs, data_samples=None, mode='tensor'):
         if isinstance(inputs, (list, tuple)):
             inputs = torch.stack(inputs)
+
+        if inputs.ndim == 5:
+            batch_size, num_views, _, height, width = inputs.shape
+            features = self.extract_features(inputs.flatten(0, 1))
+            if mode == 'tensor':
+                return features.reshape(batch_size, num_views, -1)
+            z, log_jac_det = self.flow(features)
+            if mode == 'loss':
+                loss = (0.5 * z.square().sum(dim=1) - log_jac_det).mean()
+                if self.loss_normalize_by_dim:
+                    loss = loss / z.shape[1]
+                return {'loss': loss}
+            scores = z.reshape(batch_size, num_views, -1).square().mean(dim=(1, 2))
+            maps = scores.view(batch_size, 1, 1, 1).expand(batch_size, 1, height, width)
+            return build_predict_results(data_samples, scores, maps)
 
         if mode == 'loss':
             # Multi-transform training: apply n_train_transforms augmented copies

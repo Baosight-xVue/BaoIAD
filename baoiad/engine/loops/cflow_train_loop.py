@@ -50,7 +50,7 @@ class CFlowOfficialTrainLoop(EpochBasedTrainLoop):
         if self._base_lrs is None:
             optimizer = self.runner.optim_wrapper.optimizer
             self._base_lrs = [
-                float(group.get('initial_lr', group['lr']))
+                float(group.setdefault('initial_lr', group['lr']))
                 for group in optimizer.param_groups
             ]
         return self._base_lrs

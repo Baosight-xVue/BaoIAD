@@ -1,6 +1,7 @@
 """Tests for MuScDetector and MuSc CLIP backbone alignment guards."""
 
 import math
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -202,6 +203,31 @@ def test_musc_clip_backbone_uses_reference_layer_offset(monkeypatch):
     assert backbone.resolved_feature_layers == [6, 12, 18, 24]
     assert fake_open_clip.model is not None
     assert fake_open_clip.model.last_out_layers == [6, 12, 18, 24]
+
+
+def test_musc_reference_clip_keeps_projected_cls_dtype(monkeypatch):
+    projected_cls = torch.tensor([[1.0, 2.0, 3.0]], dtype=torch.float16)
+    patch_tokens = torch.zeros(1, 2, 3)
+    backbone = SimpleNamespace(
+        _resolve_feature_layers=lambda layers: layers,
+        model=SimpleNamespace(
+            encode_image=lambda inputs, layers: (projected_cls.clone(), [patch_tokens]),
+        ),
+    )
+    original_norm = torch.Tensor.norm
+
+    def fp32_norm(tensor, *args, **kwargs):
+        return original_norm(tensor.float(), *args, **kwargs)
+
+    monkeypatch.setattr(torch.Tensor, 'norm', fp32_norm)
+    expected = projected_cls.clone()
+    expected /= expected.norm(dim=-1, keepdim=True)
+
+    cls, patches = MuScCLIPBackbone._encode_image_ref(backbone, None, [1])
+
+    assert cls.dtype == torch.float16
+    assert torch.equal(cls, expected)
+    assert torch.equal(patches[0], patch_tokens)
 
 
 def test_musc_clip_backbone_can_require_reference_open_clip(monkeypatch):

@@ -8,10 +8,8 @@ benchmark_preserve_checkpoint_hooks = True
 randomness = dict(seed=111, deterministic=False)
 custom_hooks = []
 
-# Stage 2 must consume the Stage 1 text adapter from the same strict-alignment
-# reproduction track. Override via --cfg-options when using a different stage1
-# work dir.
-stage1_text_adapter_ckpt = 'runs/alignment/aaclip_strict_align/stage1/epoch_5.pth'
+# Use the text adapter trained on the same VisA split.
+stage1_text_adapter_ckpt = 'work_dirs/aaclip/fullshot/stage1/epoch_5.pth'
 
 model = dict(
     type='AACLIPDetector',

@@ -15,14 +15,19 @@
 
 _base_ = ['../_base_/default_runtime.py', '../_base_/datasets/mvtec_ad.py']
 
-benchmark_result_selector = dict(mode='best', metric='image_auroc')
+benchmark_result_selector = dict(mode='best', metric='image_auroc', tie_break_metric='pixel_auroc')
+benchmark_preserve_checkpoint_hooks = True
+default_hooks = dict(checkpoint=dict(
+    type='SimpleNetAuthorCheckpointHook', interval=-1, save_last=False,
+))
+log_processor = dict(num_digits=17)
 benchmark_keep_dataloader_workers = True
 
 data_root = 'data/mvtec_ad'
 resize_size = 329
 img_size = 288
 
-train_pipeline = [
+legacy_pipeline = [
     dict(type='LoadImage'),
     dict(type='LoadMask'),
     dict(type='ResizeAD', size=resize_size),
@@ -31,20 +36,21 @@ train_pipeline = [
     dict(type='PackADInputs'),
 ]
 
-test_pipeline = [
-    dict(type='LoadImage'),
-    dict(type='LoadMask'),
-    dict(type='ResizeAD', size=resize_size),
-    dict(type='CenterCrop', size=img_size),
-    dict(type='NormalizeAD'),
+train_pipeline = [
+    dict(type='LoadImage', backend='pil'),
+    dict(type='LoadMask', backend='pil', to_binary=False),
+    dict(type='SimpleNetAuthorInput', resize_size=resize_size, image_size=img_size),
     dict(type='PackADInputs'),
 ]
+test_pipeline = train_pipeline
 
 train_dataloader = dict(
     batch_size=8,
-    num_workers=4,
-    persistent_workers=True,
-    sampler=dict(type='DefaultSampler', shuffle=True),
+    num_workers=2,
+    persistent_workers=False,
+    pin_memory=True,
+    worker_init_fn=dict(type='keep_torch_worker_seed'),
+    sampler=dict(type='PersistentShuffleSampler', shuffle=True, round_up=False),
     dataset=dict(
         type='MVTecADDataset',
         data_root=data_root,
@@ -57,8 +63,10 @@ train_dataloader = dict(
 
 test_dataloader = dict(
     batch_size=8,
-    num_workers=4,
-    persistent_workers=True,
+    num_workers=2,
+    persistent_workers=False,
+    pin_memory=True,
+    worker_init_fn=dict(type='keep_torch_worker_seed'),
     sampler=dict(type='DefaultSampler', shuffle=False),
     dataset=dict(
         type='MVTecADDataset',
@@ -76,12 +84,14 @@ test_evaluator = dict(
     type='AnomalyDetectionMetric',
     normalize_image_scores=True,
     normalize_pred_maps='batch_broadcast',
+    simplenet_release_pro=True,
 )
 val_evaluator = test_evaluator
 
 model = dict(
     type='SimpleNetDetector',
     strict=True,
+    author_backbone_probe=True,
     image_size=img_size,
     gaussian_sigma=4.0,
     backbone=dict(

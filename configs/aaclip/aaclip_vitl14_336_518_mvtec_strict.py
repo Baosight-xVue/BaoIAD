@@ -1,19 +1,4 @@
-"""AA-CLIP strict official-alignment config.
-
-Reference freeze:
-- Official repository: `Mwxinnn/AA-CLIP`
-- Commit: `53db195f230442aa118c246876c94ba1c76139cc`
-- Runtime authority: `train.py`, `test.py`, `forward_utils.py`
-- Official protocol: two-stage VisA training, then MVTec evaluation
-
-This config is the strict MVTec evaluation identity for benchmark/probe use.
-`benchmark_eval_only=True` keeps benchmark.py on the official evaluation path.
-The train-time fields intentionally mirror the official stage-2 image-adapter
-hyper-parameters so `tools/train.py` can still run a local smoke fine-tune when
-needed. `use_fast_build=False` is also intentional here: the auxiliary
-OpenCLIP fast-load path is not part of the official runtime and is not used as
-strict-alignment evidence.
-"""
+"""Evaluate AA-CLIP on MVTec AD after two-stage VisA training."""
 
 _base_ = [
     '../_base_/default_runtime.py',

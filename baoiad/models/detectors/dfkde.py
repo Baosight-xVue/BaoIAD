@@ -4,6 +4,7 @@ import random
 from typing import List, Union
 
 import torch
+from torch import nn
 import torch.nn.functional as F
 
 from baoiad.models.predict_utils import build_predict_results
@@ -11,13 +12,14 @@ from baoiad.registry import MODELS
 from baoiad.models.base_ad_model import MemoryBankADModel
 
 
-class _PCA:
+class _PCA(nn.Module):
     """Simple PCA via SVD (fit_transform only, for KDE pre-processing)."""
 
     def __init__(self, n_components: int):
+        super().__init__()
         self.n_components = n_components
-        self.singular_vectors = None
-        self.mean = None
+        self.register_buffer('singular_vectors', None)
+        self.register_buffer('mean', None)
 
     def fit_transform(self, dataset: torch.Tensor) -> torch.Tensor:
         self.mean = dataset.mean(dim=0)
@@ -30,13 +32,14 @@ class _PCA:
         return torch.matmul(features - self.mean, self.singular_vectors)
 
 
-class _GaussianKDE:
+class _GaussianKDE(nn.Module):
     """Gaussian KDE with Scott's bandwidth rule."""
 
     def __init__(self):
-        self.bw_transform = None
-        self.dataset = None
-        self.norm = None
+        super().__init__()
+        self.register_buffer('bw_transform', None)
+        self.register_buffer('dataset', None)
+        self.register_buffer('norm', None)
 
     def fit(self, dataset: torch.Tensor):
         num_samples, dimension = dataset.shape
@@ -61,16 +64,17 @@ class _GaussianKDE:
         return estimate
 
 
-class _KDEClassifier:
+class _KDEClassifier(nn.Module):
     """KDE classifier: PCA -> scale -> KDE -> log-likelihood -> probability."""
 
     def __init__(self, n_pca_components=16, feature_scaling_method='scale', max_training_points=40000):
+        super().__init__()
         self.n_pca_components = n_pca_components
         self.feature_scaling_method = feature_scaling_method
         self.max_training_points = max_training_points
         self.pca_model = _PCA(n_components=n_pca_components)
         self.kde_model = _GaussianKDE()
-        self.max_length = None
+        self.register_buffer('max_length', None)
 
     def _pre_process(self, feature_stack, max_length=None):
         if max_length is None:
@@ -158,8 +162,34 @@ class DFKDEDetector(MemoryBankADModel):
         self._memory_bank = []
 
     def build_memory_bank(self):
-        """Called by MemoryBankHook after training to fit the KDE classifier."""
+        """Fit collected features or keep the checkpoint's fitted classifier."""
+        if not self._memory_bank and self._is_fitted():
+            return
         self.fit()
+
+    def _is_fitted(self) -> bool:
+        classifier = self.classifier
+        pca, kde = classifier.pca_model, classifier.kde_model
+        return all(tensor is not None for tensor in (
+            classifier.max_length, pca.mean, pca.singular_vectors,
+            kde.bw_transform, kde.dataset, kde.norm,
+        ))
+
+    def _load_from_state_dict(self, state_dict, prefix, *args):
+        # Allocate optional fitted buffers with the saved strides so PCA/KDE
+        # products use the same layout after reloading on any runner device.
+        for postfix, module in self.classifier.named_modules():
+            module_path = f'classifier.{postfix}.' if postfix else 'classifier.'
+            for name, buffer in module._buffers.items():
+                saved = state_dict.get(prefix + module_path + name)
+                if isinstance(saved, torch.Tensor):
+                    module._buffers[name] = torch.empty_strided(
+                        saved.size(), saved.stride(), dtype=saved.dtype,
+                        device=self.data_preprocessor.device,
+                    )
+                elif buffer is not None:
+                    module._buffers[name] = None
+        super()._load_from_state_dict(state_dict, prefix, *args)
 
     def forward(self, inputs, data_samples=None, mode='tensor'):
         if isinstance(inputs, (list, tuple)):
@@ -172,6 +202,8 @@ class DFKDEDetector(MemoryBankADModel):
             return {'loss': torch.tensor(0.0, device=inputs.device, requires_grad=True)}
 
         elif mode == 'predict':
+            if not self._is_fitted():
+                raise RuntimeError('Fit DFKDE on normal samples or load a fitted checkpoint.')
             scores = self.classifier.predict(features)
             B = inputs.shape[0]
             H, W = inputs.shape[2], inputs.shape[3]

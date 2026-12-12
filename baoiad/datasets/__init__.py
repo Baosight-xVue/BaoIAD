@@ -6,6 +6,7 @@ from baoiad.datasets.adaclip_aux import (  # noqa: F401
 )
 from baoiad.datasets.base_ad_dataset import BaseADDataset  # noqa: F401
 from baoiad.datasets.btech import BTechDataset  # noqa: F401
+from baoiad.datasets.cfm_rgbxyz import CFMOrganizedRGBXYZDataset  # noqa: F401
 from baoiad.datasets.clinicdb import ClinicDBDataset  # noqa: F401
 from baoiad.datasets.colondb import ColonDBDataset  # noqa: F401
 from baoiad.datasets.draem_dataset import DRAEMDataset  # noqa: F401
@@ -30,8 +31,10 @@ from baoiad.datasets.samplers import (  # noqa: F401
 from baoiad.datasets.transforms import *  # noqa: F401,F403
 from baoiad.datasets.vad import VADDataset  # noqa: F401
 from baoiad.datasets.visa import VisADataset  # noqa: F401
+from baoiad.datasets.foundad import FoundADFewShotDataset  # noqa: F401
 
 __all__ = [
+    "CFMOrganizedRGBXYZDataset", "FoundADFewShotDataset",
     'BaseADDataset', 'AdaCLIPClinicDBDataset', 'AdaCLIPColonDBDataset',
     'AdaCLIPVisADataset', 'AACLIPJsonDataset', 'BTechDataset',
     'ClinicDBDataset', 'ColonDBDataset', 'DRAEMDataset', 'GLASSDataset',

@@ -23,7 +23,12 @@ def _make_data_samples(batch_size, H=256, W=256):
 
 class TestPaDiMDetector(TestCase):
     def setUp(self):
-        self.cfg = dict(type='PaDiMDetector', backbone='resnet18', d_reduced=50, eps=0.01)
+        self.cfg = dict(
+            type='PaDiMDetector',
+            backbone=dict(type='TIMMBackbone', model_name='resnet18', pretrained=False),
+            d_reduced=50,
+            eps=0.01,
+        )
 
     def test_forward_tensor(self):
         model = MODELS.build(self.cfg)
@@ -87,3 +92,39 @@ class TestPaDiMDetector(TestCase):
 
         assert len(restored._features) == len(model._features)
         assert torch.allclose(restored._features[0], model._features[0])
+
+    def test_fitted_buffers_round_trip_with_original_stride(self):
+        cfg = dict(self.cfg, d_reduced=4, community_contraction=True)
+        original = MODELS.build(cfg).eval()
+        inputs = torch.randn(1, 3, 32, 32)
+        height, width = original.extract_features(inputs).shape[-2:]
+        positions = height * width
+        original.mean = torch.randn(positions, 4)
+        original.cov_inv = torch.eye(4).repeat(positions, 1, 1).transpose(-2, -1)
+
+        restored = MODELS.build(cfg).eval()
+        restored.load_state_dict(original.state_dict(), strict=True)
+        assert restored.cov_inv.stride() == original.cov_inv.stride()
+        assert torch.equal(restored.mean, original.mean)
+        assert torch.equal(restored.cov_inv, original.cov_inv)
+
+        expected, = original(inputs, _make_data_samples(1, 32, 32), mode='predict')
+        actual, = restored(inputs, _make_data_samples(1, 32, 32), mode='predict')
+        assert torch.equal(expected.pred_anomaly_map, actual.pred_anomaly_map)
+        assert expected.pred_score == actual.pred_score
+
+    def test_anomalib_fit_regularizes_covariance_and_reflects_at_boundaries(self):
+        cfg = dict(self.cfg, d_reduced=2, anomalib_fit=True)
+        model = MODELS.build(cfg)
+        model._features = [torch.zeros(2, 1, 1)]
+        with pytest.raises(ValueError, match='at least two normal images'):
+            model.fit()
+        model._features.append(torch.tensor([2., 0.]).reshape(2, 1, 1))
+        model.fit()
+
+        assert torch.equal(model.mean, torch.tensor([[1., 0.]]))
+        expected_precision = torch.tensor([1 / 2.01001, 1 / 0.01001])
+        assert torch.allclose(model.cov_inv[0], torch.diag(expected_precision))
+        assert '_feature_cache' not in model.state_dict()
+        assert torch.allclose(model.blur(torch.ones(1, 1, 32, 32)),
+                              torch.ones(1, 1, 32, 32), atol=1e-5)

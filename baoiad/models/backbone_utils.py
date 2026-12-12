@@ -7,6 +7,7 @@ names into config dicts, and the legacy :func:`build_backbone` /
 from __future__ import annotations
 
 import copy
+import warnings
 from typing import Union
 
 import torch.nn as nn
@@ -96,7 +97,7 @@ def build_feature_extractor(
 # Legacy helpers (deprecated, kept for backward compat)
 # ---------------------------------------------------------------------------
 
-def build_backbone(name: str, pretrained: bool = True):
+def build_backbone(name: str, pretrained: bool = True, *, include_classifier: bool = True):
     """Build a torchvision backbone by name (DEPRECATED).
 
     Prefer :func:`build_feature_extractor` for new code.
@@ -111,7 +112,19 @@ def build_backbone(name: str, pretrained: bool = True):
     constructor, weights = _BACKBONE_REGISTRY[name]
     selected_weights = weights if pretrained else None
     require_torchvision_weights(selected_weights, action=f'load {name} pretrained weights')
-    return constructor(weights=selected_weights)
+    if include_classifier:
+        return constructor(weights=selected_weights)
+
+    # A zero-width output avoids drawing random values for the unused classifier.
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', message='Initializing zero-element tensors is a no-op')
+        backbone = constructor(weights=None, num_classes=0)
+    backbone.fc = nn.Identity()
+    if selected_weights is not None:
+        state = selected_weights.get_state_dict(progress=True, check_hash=True)
+        del state['fc.weight'], state['fc.bias']
+        backbone.load_state_dict(state, strict=True)
+    return backbone
 
 
 def get_channel_dims(name: str) -> tuple:

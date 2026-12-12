@@ -130,3 +130,30 @@ def test_single_sample_memory_bank_fit_does_not_raise_index_error(monkeypatch):
     assert torch.isfinite(results[0].pred_anomaly_map).all()
 
 
+
+
+def test_nll_fits_reference_projection_and_reloads_image_scores(monkeypatch):
+    import baoiad.models.backbone_utils as backbone_utils
+
+    monkeypatch.setattr(backbone_utils, 'build_feature_extractor', lambda *args, **kwargs: _DummyFeatureExtractor())
+    options = dict(backbone='resnet18', layer='layer3', pooling_kernel_size=2, pca_level=3, score_type='nll')
+    generator = torch.Generator().manual_seed(14)
+    support = torch.randn(8, 3, 8, 8, generator=generator)
+    query = torch.randn(2, 3, 8, 8, generator=generator)
+    model = DFMDetector(**options)
+    features, _ = model._extract_features(support)
+    model(support, mode='loss')
+    model.build_memory_bank()
+
+    pca = model.pca_model
+    fitted_projection = ((features - pca.mean) - pca.mean) @ pca.singular_vectors
+    torch.testing.assert_close(model.gaussian_model.mean_vec, fitted_projection.mean(dim=0), rtol=0, atol=0)
+
+    restored = DFMDetector(**options)
+    restored.load_state_dict(model.state_dict(), strict=True)
+    for key, value in model.state_dict().items():
+        torch.testing.assert_close(restored.state_dict()[key], value, rtol=0, atol=0)
+    original = model.eval()(query, mode='predict')
+    reloaded = restored.eval()(query, mode='predict')
+    assert [sample.pred_score for sample in original] == [sample.pred_score for sample in reloaded]
+    assert all(not hasattr(sample, 'pred_anomaly_map') for sample in reloaded)

@@ -67,6 +67,39 @@ class LoadImage(BaseTransform):
         return results
 
 
+@TRANSFORMS.register_module()
+class DRAEMReleaseTestInput(BaseTransform):
+    """Match VitjanZ/DRAEM test inputs, including BGR and mask interpolation."""
+
+    def transform(self, results: Dict) -> Dict:
+        image = cv2.imread(results['img_path'], cv2.IMREAD_COLOR)
+        if image is None:
+            raise FileNotFoundError(results['img_path'])
+        mask_path = results.get('gt_mask_path')
+        if results['gt_label'] == 1:
+            mask = cv2.imread(mask_path, cv2.IMREAD_GRAYSCALE) if mask_path else None
+            if mask is None:
+                raise FileNotFoundError(f"Missing DRAEM anomaly mask for {results['img_path']}")
+        else:
+            mask = np.zeros(image.shape[:2])
+        results['ori_shape'] = image.shape[:2]
+        # The source resizes the uint8 anomaly mask before converting it to [0, 1].
+        results['img'] = (cv2.resize(image, (256, 256)) / 255.0).astype(np.float32)
+        results['gt_mask'] = (cv2.resize(mask, (256, 256)) / 255.0).astype(np.float32)
+        results['img_shape'] = results['img'].shape[:2]
+        return results
+
+
+@TRANSFORMS.register_module()
+class DSRAuthorTestInput(DRAEMReleaseTestInput):
+    """Use the release's 256px BGR input and 224px evaluation mask."""
+
+    def transform(self, results: Dict) -> Dict:
+        results = super().transform(results)
+        results['gt_mask'] = np.ascontiguousarray(results['gt_mask'][None, 16:240, 16:240])
+        return results
+
+
 @TRANSFORMS.register_module(force=True)
 class LoadMask(BaseTransform):
     """Load ground truth mask for anomaly segmentation.
