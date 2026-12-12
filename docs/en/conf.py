@@ -5,7 +5,6 @@
 
 import os
 import sys
-from importlib.util import find_spec
 
 # -- Path setup --------------------------------------------------------------
 
@@ -13,11 +12,12 @@ from importlib.util import find_spec
 # add these directories to sys.path here. If the directory is relative to the
 # documentation root, use os.path.abspath to make it absolute.
 sys.path.insert(0, os.path.abspath("../.."))
+sys.path.insert(0, os.path.abspath(".."))
 
 # -- Project information -----------------------------------------------------
 
 project = "BaoIAD"
-copyright = ""
+copyright = "2026 Baosight-xVue"
 author = "Baosight-xVue and BaoIAD Contributors"
 
 # The full version, including alpha/beta/rc tags
@@ -28,6 +28,8 @@ release = "1.1.0"
 # Add any Sphinx extension module names here, as strings.
 extensions = [
     "myst_parser",
+    "baoiad_links",
+    "sphinx_copybutton",
     "sphinx.ext.autodoc",
 ]
 
@@ -58,22 +60,13 @@ source_suffix = {
 # The master toctree document.
 master_doc = "index"
 
-# -- Options for HTML output -------------------------------------------------
-
-# Prefer the Read the Docs theme on Read the Docs.  The optional
-# ``pytorch_sphinx_theme`` currently fails under the Sphinx version resolved by
-# RTD with ``UndefinedError("'style' is undefined")``.
-if find_spec("sphinx_rtd_theme") is not None:
-    html_theme = "sphinx_rtd_theme"
-else:
-    html_theme = "alabaster"
+html_theme = "sphinx_rtd_theme"
 html_theme_options = {
     "logo_only": False,
 }
 
-# Add any paths that contain custom static files (such as style sheets) here,
-# relative to this directory. They are copied after the builtin static files.
-html_static_path = ["_static"]
+html_static_path = ["../_static"]
+html_css_files = ["tables.css"]
 
 # -- Options for autodoc -----------------------------------------------------
 
@@ -126,7 +119,7 @@ myst_enable_extensions = [
 myst_heading_anchors = 3
 
 # BaoIAD docs intentionally link to many repo-root sources (configs/, tools/,
-# baoiad/, docs/alignment/) that are not Sphinx source documents. Treat MyST
+# baoiad/, examples/) that are not Sphinx source documents. Treat MyST
 # markdown links as links instead of unresolved cross-reference targets. RST
 # toctrees still own documentation reachability.
 myst_all_links_external = True

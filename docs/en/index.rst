@@ -1,8 +1,9 @@
 BaoIAD documentation
 ====================
 
-BaoIAD is a source-distributed industrial anomaly detection benchmark toolbox.
-The repository inventory contains 37 method integrations grouped into 9 families; external datasets, pretrained artifacts, and optional dependencies are obtained separately.
+Train, evaluate and export industrial image anomaly detectors with BaoIAD 1.1.0. Start with the :doc:`CPU demo <get_started>`, browse the :doc:`model zoo <model_zoo>` or :doc:`compare exported predictions <user_guides/deployment>`.
+
+`简体中文 <zh_cn/index.html>`__
 
 .. toctree::
    :maxdepth: 1
@@ -11,6 +12,7 @@ The repository inventory contains 37 method integrations grouped into 9 families
    get_started
    model_zoo
    dataset_zoo
+   examples
    api
 
 .. toctree::

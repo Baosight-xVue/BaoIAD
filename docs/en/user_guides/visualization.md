@@ -92,51 +92,14 @@ grid = vis.draw_batch(
 
 The visualizer uses the standard MMEngine `Visualizer` interface and stores results via the `LocalVisBackend`.
 
-## Standalone Visualization Scripts
+## Comparing predictions on MVTec AD
 
-Three scripts in `scripts/` generate paper-quality figures. These are **not** CLI tools with argparse — they are run as Python scripts and configured by editing their `__main__` blocks or calling their functions programmatically.
+Place MVTec AD under `data/mvtec_ad` and make the Wide ResNet-50 weights available to timm.
+The scripts use `cuda:0` by default and write to `outputs/visualizations/`.
 
-### scripts/gen_vis_examples.py
+| Command | Output |
+| --- | --- |
+| `python -m scripts.gen_vis_multi_model` | `patchcore_padim.png` compares PatchCore and PaDiM on bottle, hazelnut and tile. |
+| `python -m scripts.gen_vis_real` | `patchcore.png` shows PatchCore results for the same categories. |
 
-Generates a paper-style figure with synthetic anomaly maps for README illustrations. Uses random noise to simulate anomaly scores (no model inference).
-
-```bash
-python scripts/gen_vis_examples.py
-```
-
-The script calls two functions:
-
-- **`generate_paper_figure(data_root, out_path)`**: Creates a multi-row figure with three MVTec AD categories (bottle, hazelnut, tile). Each row shows Image, GT Mask, Anomaly Heatmap, and Prediction panels.
-- **`generate_normal_figure(data_root, out_path)`**: Creates a two-panel figure showing a normal sample with its low anomaly scores.
-
-**Configuration**: Edit the `__main__` block to change `data_root` and `out_dir`. Defaults to `data/mvtec_ad` input and `resources/vis_examples/` output.
-
-### scripts/gen_vis_multi_model.py
-
-Generates a comparison figure across multiple models (PatchCore, PaDiM, SPADE) and categories. Runs real model inference.
-
-```bash
-python scripts/gen_vis_multi_model.py
-```
-
-The main function is `generate_figure(data_root, out_path, device)`. It:
-1. Builds each model and trains on per-category normal images.
-2. Runs inference on anomalous test images.
-3. Renders a grid: rows = models, columns = categories, cells = [Image, GT, Anomaly Map, Prediction].
-
-**Configuration**: Edit the `__main__` block to change `data_root`, `out_path`, and `device`.
-
-### scripts/gen_vis_real.py
-
-Generates a single-model figure using real PatchCore inference results. More detailed than `gen_vis_examples.py` and shows actual model outputs.
-
-```bash
-python scripts/gen_vis_real.py
-```
-
-The main function is `generate_figure(data_root, out_path, categories, device)` where `categories` is a list of `(category, defect, image_index)` tuples. It:
-1. Builds a PatchCore model with WideResNet-50 backbone.
-2. For each category, extracts training features and builds the memory bank.
-3. Runs inference and renders the result panels.
-
-**Configuration**: Edit the `__main__` block to change paths, categories, and device.
+Each script fits the model on normal training images for each category. The panels show the input, ground truth, anomaly heatmap and predicted mask.

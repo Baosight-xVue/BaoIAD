@@ -1,7 +1,9 @@
 BaoIAD 文档
 ===========
 
-BaoIAD 是一个以源码形式分发的工业异常检测基准工具箱。仓库清单包含按 9 个家族组织的 37 个方法集成；数据集、预训练资产和可选依赖需单独获取。
+使用 BaoIAD 1.1.0 训练、评估和导出工业图像异常检测模型。可以先运行 :doc:`CPU 示例 <get_started>`，再浏览 :doc:`模型库 <model_zoo>` 或 :doc:`核对部署结果 <user_guides/deployment>`。
+
+`English <../index.html>`__
 
 .. toctree::
    :maxdepth: 1
@@ -10,6 +12,7 @@ BaoIAD 是一个以源码形式分发的工业异常检测基准工具箱。仓�
    get_started
    model_zoo
    dataset_zoo
+   examples
    api
 
 .. toctree::

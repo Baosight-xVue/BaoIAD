@@ -2,7 +2,7 @@
 
 BaoIAD provides `tools/benchmark.py` to train and evaluate methods across categories in a single sweep. It orchestrates per-method subprocess runs, parses metrics from the output, and writes a structured JSON results file.
 
-The method inventory is sourced from [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py) — `--methods all` selects those 37 repo-local method slugs, not the contents of the `configs/` directory.
+The benchmark and deployment commands share [51 methods](../../../baoiad/method_inventory.py). `--methods all` selects the inventory. Choose specific methods for your available data and weights. CFM requires paired RGB and organized XYZ folders. RAD and FoundAD use the category pools declared in their configurations. Some methods need [additional dependencies](../get_started.md).
 
 ## Quick Start
 
@@ -13,7 +13,7 @@ python tools/benchmark.py \
     --categories all \
     --methods patchcore rd
 
-# Benchmark all 37 methods on MVTec AD
+# Benchmark compatible methods on MVTec AD
 CUDA_VISIBLE_DEVICES=0 python tools/benchmark.py \
     --data_root data/mvtec_ad \
     --categories all \
@@ -36,7 +36,7 @@ python tools/benchmark.py [OPTIONS]
 |------|------|---------|-------------|
 | `--data_root` | str (required) | — | Dataset root directory (e.g. `data/mvtec_ad`). Must contain per-category subdirectories with `train/` and `test/` splits. |
 | `--categories` | list[str] | `['bottle']` | Category names to evaluate, or `all`. When `all`, auto-detects MVTec AD vs VisA categories based on which subdirectories exist. |
-| `--methods` | list[str] | `['patchcore', 'rd']` | Method slugs to evaluate, or `all`. When `all`, loads all 37 method slugs from the inventory. If unset but `--config` is provided, derives the method name from the config path. |
+| `--methods` | list[str] | `['patchcore', 'rd']` | Method slugs to evaluate, or `all`. When `all`, loads all 51 method slugs from the inventory. If unset but `--config` is provided, derives the method name from the config path. |
 | `--device` | str | `cuda` | Device for training/evaluation. Use `cpu` for CPU-only runs. For GPU selection, set `CUDA_VISIBLE_DEVICES` externally. |
 | `--epochs` | int | `None` | Override `max_epochs` in the config. Ignored for iteration-based methods. When omitted, the config's own epoch count is used. |
 | `--batch_size` | int | `None` | Override batch size for train, test, and val dataloaders. When omitted, the config's own value is used. |
@@ -48,7 +48,7 @@ python tools/benchmark.py [OPTIONS]
 
 ## How It Works
 
-1. **Method resolution**: For each method slug, `benchmark.py` locates a config file under `configs/<method>/`. It prefers configs with `mvtec` and `strict` in the filename, with a per-method priority list for disambiguation.
+1. **Method resolution** — The runner looks up each name in the [method inventory](../../../baoiad/method_inventory.py). The [model zoo](../model_zoo.md) lists the default configuration for each method.
 2. **Category loop**: For each method, the runner iterates over the requested categories. Multi-class methods (flagged by `benchmark_multi_class=True` in their config) run once across all categories.
 3. **Subprocess execution**: Each method+category pair is launched as a subprocess via `tools/train.py` (or a method-specific training script). The benchmark runner injects cfg-options to set `data_root`, category, worker count, and checkpoint hooks.
 4. **Metric parsing**: The runner parses metrics (AUROC, F1-max, AP, AUPRO, etc.) from the subprocess stdout/stderr. Configs can declare a `benchmark_result_selector` to control which snapshot is used (e.g. `mode='best'` for best-epoch selection).

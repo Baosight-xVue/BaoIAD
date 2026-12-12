@@ -1,5 +1,13 @@
-# BaoIAD 仓库指南
+# 常见问题
 
-BaoIAD 是一个以源码形式分发的工业异常检测基准代码仓库。仓库本地方法清单位于 [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py)，`python tools/benchmark.py --methods all` 会选择这 37 个方法 slug。数据集、权重和可选依赖需单独获取。
+## 如何查找可用方法和配置？
 
-方法细节见 [`configs/`](../../../configs/) 下的配置 README；实现溯源与可复现性记录见 [`docs/alignment/`](../../alignment/)。
+[模型库](../model_zoo.md)按类别列出 51 种方法。点击方法名查看配置。要查询某个模型可以导出哪些组件，请参阅[部署指南](../user_guides/deployment.md)。
+
+## 没有数据集可以先运行吗？
+
+可以。[CPU 示例](../get_started.md)会生成训练和测试图片。真实数据的目录结构见[数据集说明](../dataset_zoo.md)。
+
+## 导出成功后如何检查结果？
+
+对原生包和导出包使用同一批输入，比较图像分数和异常图。[部署指南](../user_guides/deployment.md)介绍了容差和调用记录的读法。

@@ -1,12 +1,5 @@
-# BaoIAD 仓库指南
+# 工具箱概览
 
-BaoIAD 是基于 MMEngine 的工业异常检测基准工具箱。仓库清单包含 9 个家族的 37 个方法集成，以及 10 个公开数据集的适配器。不同方法的验证深度、外部前置条件和可再分发状态不同，因此这份清单不表示所有方法都能从全新 clone 中独立复现或直接横向比较。
+BaoIAD 基于 MMEngine 构建。基准测试与部署工具共用一份包含 51 项的[方法清单](../../baoiad/method_inventory.py)。
 
-## 仓库范围
-
-- [`baoiad/method_inventory.py`](../../baoiad/method_inventory.py) 是 37 方法结构清单；`python tools/benchmark.py --methods all` 会选择这些方法 slug。
-- [`configs/`](../../configs/) 下的方法 README 提供配置入口和方法特有说明。
-- [`docs/alignment/`](../alignment/) 记录实现来源、差异、运行前置条件和已知局限。
-- [`method_status.json`](../alignment/method_status.json) 是“部分验证”和“历史证据”状态的机器可读事实源。原始研究 artifact 不随本公开发布分发。
-
-BaoIAD 不随仓分发数据集、预训练权重或所有可选依赖。用户需按原始条款获取外部资产。
+从[模型库](model_zoo.md)选择配置，按[安装指南](get_started.md)准备依赖和权重，再[训练和评估](user_guides/train_test.md)。部署时，请按[部署指南](user_guides/deployment.md)核对导出前后的预测结果。

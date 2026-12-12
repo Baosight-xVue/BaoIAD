@@ -2,14 +2,14 @@
 
 import os
 import sys
-from importlib.util import find_spec
 
 sys.path.insert(0, os.path.abspath("../.."))
+sys.path.insert(0, os.path.abspath(".."))
 
 # -- Project information -----------------------------------------------------
 
 project = "BaoIAD"
-copyright = ""
+copyright = "2026 Baosight-xVue"
 author = "Baosight-xVue and BaoIAD Contributors"
 release = "1.1.0"
 
@@ -17,6 +17,8 @@ release = "1.1.0"
 
 extensions = [
     "myst_parser",
+    "baoiad_links",
+    "sphinx_copybutton",
     "sphinx.ext.autodoc",
 ]
 
@@ -37,18 +39,13 @@ master_doc = "index"
 
 language = "zh_CN"
 
-# -- Options for HTML output -------------------------------------------------
-
-if find_spec("sphinx_rtd_theme") is not None:
-    html_theme = "sphinx_rtd_theme"
-else:
-    html_theme = "alabaster"
+html_theme = "sphinx_rtd_theme"
 html_theme_options = {
     "logo_only": False,
 }
 
-# The Chinese documentation currently has no locale-specific static assets.
-html_static_path = []
+html_static_path = ["../_static"]
+html_css_files = ["tables.css"]
 
 # -- Options for autodoc -----------------------------------------------------
 

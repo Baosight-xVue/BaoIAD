@@ -217,15 +217,12 @@ MethodEntry(
         'configs/mydetector/mydetector_wrn50_256_visa.py',
     ),
     readme_path='configs/mydetector/README.md',
-    alignment_path='docs/alignment/mydetector.md',
 ),
 ```
 
-## Step 5: Create Config README and Alignment Evidence
+## Step 5: Create Config README
 
 **Config README** (`configs/mydetector/README.md`): describe the method, list config variants, note any reference implementation you align to, and record key hyperparameters.
-
-**Alignment evidence** (`docs/alignment/mydetector.md`): document code-path parity checks and behavior probes that confirm your implementation matches the reference. See `docs/alignment/` for examples from existing methods.
 
 ## Step 6: Train and Test
 

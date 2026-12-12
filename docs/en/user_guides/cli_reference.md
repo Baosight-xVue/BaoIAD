@@ -1,6 +1,6 @@
 # CLI Reference
 
-Complete reference for all scripts in the `tools/` and `scripts/` directories.
+Use the scripts below for training and dataset evaluation. For bundle export, prediction and validation, see [Deployment](deployment.md).
 
 ## Core Scripts
 
@@ -52,7 +52,7 @@ python tools/benchmark.py --data_root <path> --methods <names> --categories <cat
 |---|---|---|---|
 | `--data_root` | `str` | required | Dataset root directory. |
 | `--categories` | `nargs='+'` | `['bottle']` | Categories to test, or `all` for all MVTec AD / VisA categories. |
-| `--methods` | `nargs='+'` | `['patchcore', 'rd']` | Methods to benchmark, or `all` for all 37 repo methods. |
+| `--methods` | `nargs='+'` | `['patchcore', 'rd']` | Methods to benchmark, or `all` for the shared inventory. |
 | `--device` | `str` | `cuda` | Compute device (`cuda` or `cpu`). |
 | `--epochs` | `int` | `None` | Override `max_epochs`. Ignored for iter-based methods. |
 | `--batch_size` | `int` | `None` | Override batch size. Uses config value if not set. |
@@ -68,7 +68,7 @@ python tools/benchmark.py --data_root <path> --methods <names> --categories <cat
 # Run PatchCore and RD on all MVTec AD categories
 python tools/benchmark.py --data_root data/mvtec_ad --categories all --methods patchcore rd
 
-# Run all 37 methods on all categories
+# Run compatible methods on all categories
 python tools/benchmark.py --data_root data/mvtec_ad --categories all --methods all
 
 # Override timeout for heavy methods
@@ -142,7 +142,7 @@ BaoIAD does not generate or distribute the official order artifact. The script e
 
 ### tools/check_method_inventory.py
 
-Validates the repo-local method inventory and documentation layout. Checks that all 37 methods have valid configs, READMEs, alignment records, and required README sections.
+Checks unique method names, configuration files and method guides for all 51 entries.
 
 ```bash
 python tools/check_method_inventory.py

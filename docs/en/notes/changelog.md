@@ -2,19 +2,18 @@
 
 ## v1.1.0 — Unreleased
 
-This release candidate prepares BaoIAD for its public organization release.
-The release date, source commit, and version-specific Zenodo DOI will be added
-only after the final v1.1.0 archive is published. Until then, citation metadata
-uses the verified Zenodo concept DOI for all BaoIAD versions.
+Version 1.1.0 adds deployment diagnostics and runnable examples for comparing native and exported predictions.
 
 The historical Git tag `v1.0.0` peels to commit
 `697fc4304cc76876d397067e2706ed771f62e708`, whose package metadata reports
 version `0.1.0`. Version `1.1.0` therefore records the first organization
 release without rewriting or reusing that historical package identity. The
-machine-readable [v1.0.0 compatibility contract](../../alignment/v1_0_0_compatibility.json)
+machine-readable [v1.0.0 compatibility contract](../../v1_0_0_compatibility.json)
 locks the retained paths and CLI surface and documents intentional migrations.
 
 ### Compatibility and migration
+
+If you copied configs from an earlier 1.1.0 development build, update the imports and registered class names from the [model zoo](../model_zoo.md). Use `baoiad.registration` for registration and `tools/fit.py` for statistical fitting.
 
 - Python 3.10 or newer is required; supported CI environments use Python 3.10
   and 3.12.
@@ -47,7 +46,7 @@ Release of the BaoIAD unified industrial anomaly detection benchmark.
 - **Benchmark runner** (`tools/benchmark.py`) for large-scale evaluation across methods and categories.
 - **Speed benchmark** support for inference latency and throughput measurement.
 - **MMEngine-based architecture** with scoped registries for models, datasets, transforms, metrics, hooks, and visualizers.
-- **Per-method config READMEs** and alignment records in `docs/alignment/`.
+- **Per-method config READMEs**.
 
 ### Included Methods
 

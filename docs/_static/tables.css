@@ -1,0 +1,9 @@
+.rst-content .wy-table-responsive table.docutils td,
+.rst-content .wy-table-responsive table.docutils th {
+    white-space: normal;
+    vertical-align: top;
+}
+
+.rst-content .wy-table-responsive table.docutils td a {
+    overflow-wrap: anywhere;
+}

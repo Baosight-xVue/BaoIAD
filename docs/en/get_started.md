@@ -1,65 +1,45 @@
-# Get Started
+# Get started
 
-## Prerequisites
+## Run the CPU example
 
-- Python 3.10 or 3.12 (the release-verified versions)
-- PyTorch >= 2.0; validate the intended CUDA build separately before claiming GPU support
-- mmengine >= 0.10
-- MMCV >= 2.0 (`mmcv-lite` in the core installation)
-
-## Installation
-
-Clone the repository and install BaoIAD in editable mode:
+On Linux or macOS with Python 3.11, run the following commands. On Windows, use `py -3.11` and activate the environment with `.venv/Scripts/Activate.ps1`.
 
 ```bash
-git clone https://github.com/Baosight-xVue/BaoIAD.git
+git clone --branch osp/baoiad-1.1.0 https://github.com/Baosight-xVue/BaoIAD.git
 cd BaoIAD
-pip install -e .
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -c .github/constraints/ci-cpu.txt -e .
+python examples/ganomaly/quick_demo.py --output-root work_dirs/ganomaly_demo
 ```
 
-This installs the core dependencies listed in [`pyproject.toml`](../../pyproject.toml): `mmengine`, `mmcv`, `torch`, `torchvision`, `timm`, `scipy`, `scikit-learn`, `einops`, `opencv-python-headless`, and `Pillow`.
+The demo creates a checkpoint and native and TorchScript bundles. Inspect the printed parity report, then try the [custom detector](../../examples/custom_method/README.md) or [use pretrained weights](user_guides/supersimplenet.md).
 
-### Optional Extras
+## Interactive examples
 
-Some methods require additional packages. Install them individually or all at once:
+Use the [GANomaly notebook](../../examples/ganomaly/ganomaly_cpu.ipynb) to plot scores and anomaly maps. Adjust the tolerance to highlight pixels where TorchScript and native predictions differ beyond that limit.
 
 ```bash
-# Install everything
-pip install -e ".[all]"
-
-# Or install only what you need:
-pip install -e ".[flow]"        # FrEIA (normalizing flow methods: FastFlow, CFlow, ...)
-pip install -e ".[vl]"          # open_clip_torch (vision-language methods: WinCLIP, ...)
-pip install -e ".[saa]"         # groundingdino, segment-anything (SAA+)
-pip install -e ".[faiss-cpu]"   # faiss-cpu (fast nearest-neighbor search)
-pip install -e ".[geomloss]"    # geomloss (optimal transport losses)
-pip install -e ".[glass]"       # pandas, openpyxl (GLASS metadata/assets)
-pip install -e ".[visualization]"  # matplotlib (optional plotting)
-pip install -e ".[dev]"         # pytest, ruff, pre-commit (development)
+python -m pip install -c .github/constraints/ci-cpu.txt jupyterlab matplotlib
+python -m jupyterlab examples/ganomaly/ganomaly_cpu.ipynb
 ```
 
-The `[all]` extra includes `flow`, `vl`, `saa`, `geomloss`, `glass`, `visualization`, and `faiss-cpu`. Development tools are installed separately with `[dev]`.
+## Optional dependencies
 
-## Installation verification
+Select the [extras](../../pyproject.toml) your configuration needs. For example, `.[flow]` installs FrEIA and `.[export-onnx]` adds ONNX support.
 
-Run the lightweight local checks after installation:
+For methods that import Anomalib, run `python -m pip install -e '.[anomalib]'` in a separate environment. Local VLM-AD inference uses `.[local-vlm]`. Download the datasets and pretrained weights separately. Set `BAOIAD_ARTIFACT_ROOT` to the directory containing the assets listed in the configuration.
+
+## Check the installation
 
 ```bash
-python tools/check_install.py
+python tools/check_install.py --offline
 python tools/check_method_inventory.py
 ```
 
-`check_install.py` reports the BaoIAD, Python, PyTorch, MMEngine, and MMCV versions; resolves the configured data root and cache directories; and reports which optional dependency groups are available. Missing optional groups are informational and do not fail a valid core installation.
+These checks inspect the local installation and configuration inventory. Verify data, weights and GPU behavior separately. Only load trusted configs and model bundles.
 
-This is a CPU-only local release gate. It does not download models, inspect dataset contents, load checkpoints, start training, query CUDA/MPS, or perform GPU computation. A successful result therefore does **not** constitute GPU validation. Run an independent GPU smoke gate on the intended CUDA/PyTorch/MMCV stack with the selected method, assets, and dataset before claiming GPU support.
-
-Use `python tools/check_install.py --offline` to enable BaoIAD and supported model-hub offline environment variables for the self-check process. The self-check is network-free even without that flag. The same `--offline` option on `train.py`, `test.py`, and `benchmark.py` blocks supported download paths and requires all datasets and artifacts to be available locally.
-
-`--trusted-checkpoint` is not needed or accepted by `check_install.py` because it never loads a checkpoint. On `train.py`, `test.py`, and `benchmark.py`, use it only for a legacy pickle checkpoint obtained from and verified against a trusted source: deserialization may execute arbitrary code. Prefer safely loadable checkpoint formats and the default restricted policy whenever possible.
-
-Tensor-only `.pth` files and `.safetensors` use the restricted loader on every supported PyTorch version. PyTorch 2.6+ can also reconstruct BaoIAD's known MMEngine `HistoryBuffer` metadata through a narrow safe-globals allowlist. On PyTorch 2.0–2.5, a standard MMEngine resume/evaluation checkpoint containing that metadata is rejected by default; after independently verifying its origin and integrity, either move the run to PyTorch 2.6+ or use `--trusted-checkpoint` for that file.
-
-## Dataset Setup
+## Dataset setup
 
 Set the `BAOIAD_DATA_ROOT` environment variable to point to the directory containing your datasets:
 
@@ -75,12 +55,14 @@ The env script ([`tools/env.sh`](../../tools/env.sh)) configures `HF_HOME` and `
 
 Place each dataset under `$BAOIAD_DATA_ROOT/<dataset_name>/` (e.g., `data/mvtec_ad/`, `data/visa/`). See [Prepare Datasets](user_guides/prepare_dataset.md) for download links and expected directory layouts.
 
-## Your First Run
+## Run on MVTec AD
+
+These author configurations use the test set for validation. For independent model selection, supply a separate validation split.
 
 Train PatchCore on MVTec AD (all categories):
 
 ```bash
-python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
+python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py --protocol author-reference \
     --work-dir runs/patchcore_mvtec
 ```
 
@@ -96,7 +78,7 @@ After training completes, evaluate the model:
 
 ```bash
 python tools/test.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
-    runs/patchcore_mvtec/best.pth \
+    "$(cat runs/patchcore_mvtec/last_checkpoint)" \
     --work-dir runs/patchcore_mvtec
 ```
 
@@ -105,11 +87,16 @@ python tools/test.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
 Override the dataset category from the command line:
 
 ```bash
-python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
+python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py --protocol author-reference \
     --work-dir runs/patchcore_bottle \
     --cfg-options \
+    train_dataloader.dataset.data_root=data/mvtec_ad \
     train_dataloader.dataset.cls_names="['bottle']" \
     train_dataloader.dataset.multi_class=False \
+    val_dataloader.dataset.data_root=data/mvtec_ad \
+    val_dataloader.dataset.cls_names="['bottle']" \
+    val_dataloader.dataset.multi_class=False \
+    test_dataloader.dataset.data_root=data/mvtec_ad \
     test_dataloader.dataset.cls_names="['bottle']" \
     test_dataloader.dataset.multi_class=False
 ```
@@ -131,52 +118,6 @@ runs/patchcore_mvtec/
 ├── <timestamp>/
 │   ├── vis_data/          # Visualization outputs (when enabled)
 │   └── <timestamp>.log    # Training log
-├── best.pth               # Best checkpoint
 ├── last_checkpoint        # Path to latest checkpoint (for resume)
 └── <epoch>.pth            # Periodic checkpoints
 ```
-
-## CLI Reference
-
-### `tools/train.py`
-
-```
-python tools/train.py <config> [options]
-
-positional:
-  config                Path to training config file
-
-options:
-  --work-dir DIR        Working directory for logs and checkpoints
-  --resume              Resume from the latest checkpoint in work_dir
-  --cpu                 Force CPU device (disables CUDA and MPS)
-  --cfg-options K=V ... Override config fields (key=value format)
-```
-
-### `tools/test.py`
-
-```
-python tools/test.py <config> [checkpoint] [options]
-
-positional:
-  config                Path to test config file
-  checkpoint            (optional) Path to checkpoint file
-
-options:
-  --work-dir DIR        Working directory for results
-  --cpu                 Force CPU device
-  --cfg-options K=V ... Override config fields
-```
-
-Source: [`tools/train.py`](../../tools/train.py), [`tools/test.py`](../../tools/test.py).
-
-## Docs Build vs. Runtime Environment
-
-This documentation is written in Markdown for direct browsing and can also be built with [Sphinx](https://www.sphinx-doc.org/) (see [`docs/`](../) for RST index files). Building the docs uses `docs/requirements.txt` — these packages are **not** listed in `pyproject.toml` because they are not needed to run the benchmark. If you want to build the docs locally:
-
-```bash
-pip install -r docs/requirements.txt
-python -m sphinx -b html docs/en /tmp/baoiad-docs-html
-```
-
-The runtime environment (training, testing, benchmarking) only needs the dependencies in `pyproject.toml`.

@@ -1,22 +1,8 @@
 # Frequently Asked Questions
 
-## What is BaoIAD?
+## Which methods can I run?
 
-BaoIAD is an industrial anomaly detection (IAD) benchmark toolbox built on MMEngine. Its repository inventory contains **37 method integrations** across **9 families**, with configuration entry points for multiple datasets. Runtime prerequisites and validation depth vary by method; consult the method-status manifest instead of assuming uniform reproducibility.
-
-The method inventory lives in [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py). The 9 method families are:
-
-| Family | Methods |
-|--------|---------|
-| Feature-memory / density | PatchCore, PaDiM, DFM, DFKDE |
-| Knowledge distillation | RD, RD++, AST, EfficientAD, DeSTSeg |
-| Normalizing flow | FastFlow, CFlow, DifferNet, U-Flow, PyramidFlow |
-| Reconstruction / ViT | Dinomaly, ViTAD, MemSeg, UniAD, GANomaly |
-| Self-supervised synthesis | DRAEM, GLASS, DSR, CutPaste, NSA |
-| Discriminative | SimpleNet, SuperSimpleNet, CFA |
-| Vision-language / foundation | WinCLIP, AnomalyCLIP, MuSc, AACLIP, AnoVL, AdaCLIP, SAA+ |
-| Few-shot / registration | AnomalyDINO, RegAD |
-| Hybrid / unified | UniNet |
+The [model zoo](../model_zoo.md) groups all 51 methods by family. Select a method to see its configurations. The [deployment guide](../user_guides/deployment.md) explains how to check which components you can export.
 
 ## What is the difference between strict and unified configs?
 
@@ -24,28 +10,13 @@ BaoIAD provides per-dataset configuration entry points. The `_strict` suffix (fo
 
 Use reference-oriented configs when investigating method-specific settings, and inspect the corresponding provenance record and limitations before interpreting results. Use unified configs only when the standardized choices are suitable for the comparison you intend to make.
 
-## How many methods are included?
-
-**37 methods**. See the full list in [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py). Each entry has a slug, display name, family, config paths, and links to its config README and provenance record.
-
-## What is alignment evidence?
-
-Each method has a provenance and reproducibility record in [`docs/alignment/`](../../alignment/) that documents the public source, implementation differences, runtime state, and known limitations.
-
-- **Public source**: the paper and implementation source recorded by the release inventory
-- **Implementation differences**: the repository adapters or deviations known at release time
-- **Runtime state**: optional dependencies, external artifacts, or network behavior
-- **Limitations**: the method-specific boundary for historical or partial validation
-
-See [`docs/alignment/README.md`](../../alignment/README.md) for the full table of methods and links.
-
 ## What does `--methods all` mean?
 
 ```bash
 python tools/benchmark.py --data_root data/mvtec_ad --methods all
 ```
 
-This selects all 37 method slugs from `baoiad/method_inventory.py` and runs each one against the requested dataset categories. You can also pass specific slugs:
+This selects all 51 method slugs from `baoiad/method_inventory.py` and selects compatible data layouts. You can also pass specific slugs:
 
 ```bash
 python tools/benchmark.py --data_root data/mvtec_ad --methods patchcore rd efficientad --categories all
@@ -64,7 +35,7 @@ python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
 
 Each method directory under `configs/` contains separate configs for MVTec AD (`_mvtec_strict.py`) and VisA (`_visa.py`). Choose based on your target dataset:
 
-- **MVTec AD** configs: intended to follow method-specific reference settings; consult the method-status manifest and record for validation limits
+- **MVTec AD** configs: intended to follow method-specific reference settings; check the configuration for required assets
 - **VisA** configs: repository-standardized settings; suitability for a cross-method comparison still depends on method prerequisites and protocol choices
 
 Point your data root to the appropriate dataset via `BAOIAD_DATA_ROOT` or `--cfg-options`.
@@ -86,7 +57,7 @@ Point your data root to the appropriate dataset via `BAOIAD_DATA_ROOT` or `--cfg
    python tools/benchmark.py --data_root data/mvtec_ad --methods patchcore rd --categories all
    ```
 
-4. Or run all 37 methods:
+4. Or run all compatible methods:
    ```bash
    python tools/benchmark.py --data_root data/mvtec_ad --methods all --categories all
    ```

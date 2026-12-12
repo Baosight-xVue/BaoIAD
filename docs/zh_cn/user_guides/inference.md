@@ -1,5 +1,7 @@
 # 推理
 
+对[部署包](deployment.md)运行单图推理时，使用 `baoiad predict --model BUNDLE --source IMAGE --output NEW_DIRECTORY`。评估完整测试集时，使用配置中的 `test_dataloader`。
+
 ## 使用 tools/test.py
 
 ```bash

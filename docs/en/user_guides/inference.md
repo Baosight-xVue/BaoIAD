@@ -2,7 +2,7 @@
 
 ## Running Inference
 
-BaoIAD does not provide a dedicated single-image inference CLI. Inference is done through `tools/test.py`, which evaluates a trained model on a full test set defined by the config's `test_dataloader`.
+For a [deployment bundle](deployment.md), run `baoiad predict --model BUNDLE --source IMAGE --output NEW_DIRECTORY`. For a checkpoint and a configured test set, use `tools/test.py` with the configuration’s `test_dataloader`.
 
 ### Evaluate on a Test Set
 

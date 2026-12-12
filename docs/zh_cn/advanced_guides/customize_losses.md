@@ -1,5 +1,14 @@
-# BaoIAD 仓库指南
+# 自定义损失函数
 
-BaoIAD 是一个以源码形式分发的工业异常检测基准代码仓库。仓库本地方法清单位于 [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py)，`python tools/benchmark.py --methods all` 会选择这 37 个方法 slug。数据集、权重和可选依赖需单独获取。
+损失模块通过 `MODELS` 注册。以 [MSELoss](../../../baoiad/models/losses/mse_loss.py) 为例，可按配置构造并检查标量结果。
 
-方法细节见 [`configs/`](../../../configs/) 下的配置 README；实现溯源与可复现性记录见 [`docs/alignment/`](../../alignment/)。
+```python
+import torch
+from baoiad.registry import MODELS
+
+loss = MODELS.build(dict(type='MSELoss', reduction='mean', loss_weight=0.5))
+value = loss(torch.tensor([1.0, 3.0]), torch.tensor([1.0, 1.0]))
+assert value.item() == 1.0
+```
+
+接入新的损失函数时，在模块上添加 `@MODELS.register_module()`，并通过配置的 `custom_imports` 加载模块。在检测头中核对预测与目标的形状、归约方式和损失权重，避免重复取平均。

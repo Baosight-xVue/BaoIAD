@@ -1,5 +1,18 @@
 # Training and Testing
 
+These MVTec training examples use Test for validation under the author protocol. Use a separate validation split for independent selection. Only load verified configs, bundles and weights.
+
+## Statistical fitting
+
+FRE-PCA, MH-PatchCore, RAD and SuperADD fit statistics from normal images. RAD shares a memory bank across categories. To fit MH-PatchCore directly, run
+
+```bash
+python tools/fit.py configs/mhpatchcore/mhpatchcore.py \
+    --work-dir work_dirs/mhpatchcore --data-root data/mvtec_ad
+```
+
+The runner saves `fitted.pth` in the working directory after the last pass. It then evaluates the model if the configuration defines a test loader.
+
 ## Training
 
 Train an anomaly detector using `tools/train.py`:
@@ -23,29 +36,32 @@ python tools/train.py <config> --work-dir runs/<experiment_name>
 Train PatchCore on a single MVTec AD category:
 
 ```bash
-python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
+python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py --protocol author-reference \
     --work-dir runs/patchcore_bottle \
     --cfg-options \
     train_dataloader.dataset.data_root=data/mvtec_ad \
-    "train_dataloader.dataset.cls_names=['bottle']" \
+    train_dataloader.dataset.cls_names="['bottle']" \
     train_dataloader.dataset.multi_class=False \
+    val_dataloader.dataset.data_root=data/mvtec_ad \
+    val_dataloader.dataset.cls_names="['bottle']" \
+    val_dataloader.dataset.multi_class=False \
     test_dataloader.dataset.data_root=data/mvtec_ad \
-    "test_dataloader.dataset.cls_names=['bottle']" \
+    test_dataloader.dataset.cls_names="['bottle']" \
     test_dataloader.dataset.multi_class=False
 ```
 
 Override training epochs:
 
 ```bash
-python tools/train.py configs/rd/rd_wrn50_256_mvtec_strict.py \
+python tools/train.py configs/rd/rd_wrn50_256_mvtec_strict.py --protocol author-reference \
     --work-dir runs/rd_short \
     --cfg-options train_cfg.max_epochs=50
 ```
 
-Resume a interrupted training run:
+Resume an interrupted training run:
 
 ```bash
-python tools/train.py configs/draem/draem_256_mvtec_strict.py \
+python tools/train.py configs/draem/draem_256_mvtec_strict.py --protocol author-reference \
     --work-dir runs/draem_bottle \
     --resume
 ```
@@ -55,7 +71,7 @@ python tools/train.py configs/draem/draem_256_mvtec_strict.py \
 BaoIAD uses the MMEngine launcher for distributed training. Launch with `torchrun` or `torch.distributed.launch`:
 
 ```bash
-torchrun --nproc_per_node=2 tools/train.py <config> --work-dir runs/...
+torchrun --nproc_per_node=2 tools/train.py <config> --work-dir runs/... --cfg-options launcher=pytorch
 ```
 
 The config must set `launcher='pytorch'` (some configs do this via `_base_`). Refer to the [MMEngine documentation](https://mmengine.readthedocs.io/) for multi-node setup.
@@ -84,15 +100,17 @@ Test with a specific checkpoint:
 
 ```bash
 python tools/test.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
-    runs/patchcore_bottle/epoch_100.pth \
-    --work-dir runs/patchcore_bottle_test
+    "$(cat runs/patchcore_bottle/last_checkpoint)" \
+    --work-dir runs/patchcore_bottle_test \
+    --cfg-options test_dataloader.dataset.data_root=data/mvtec_ad \
+    test_dataloader.dataset.cls_names="['bottle']" test_dataloader.dataset.multi_class=False
 ```
 
 Test on CPU:
 
 ```bash
 python tools/test.py configs/rd/rd_wrn50_256_mvtec_strict.py \
-    runs/rd_bottle/best.pth \
+    "$(cat runs/rd_short/last_checkpoint)" \
     --cpu
 ```
 

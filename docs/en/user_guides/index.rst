@@ -7,6 +7,8 @@ User Guides
    prepare_dataset.md
    train_test.md
    inference.md
+   supersimplenet.md
+   deployment.md
    visualization.md
    benchmark.md
    speed_benchmark.md

@@ -14,7 +14,7 @@ reproducible, and honest about their validation boundary.
 
 ## Development workflow
 
-1. Fork the organization repository and branch from the current `master`.
+1. Fork the organization repository and branch from `master` for general changes or `osp/baoiad-1.1.0` for this snapshot.
 2. Keep the change focused. Do not commit datasets, pretrained weights,
    experiment outputs, caches, credentials, or internal paths.
 3. Follow the detailed
@@ -22,7 +22,7 @@ reproducible, and honest about their validation boundary.
    config, registry, test, and documentation conventions.
 4. Add or update tests for changed behavior. Network, slow, optional, and GPU
    tests must remain separate from the required offline CPU gate.
-5. Update provenance, licensing notes, and method-status records when copying,
+5. Update source references and licensing notes when copying,
    adapting, or depending on third-party work.
 6. Open a pull request using the repository template and report exactly what
    was and was not validated.

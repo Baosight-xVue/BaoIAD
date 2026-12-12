@@ -3,9 +3,9 @@ API 参考
 
 BaoIAD 基于 MMEngine 的 Registry 机制组织模型、数据集、转换、指标、Hook 和可视化组件。公开 API 以源码和英文 API 索引为准：
 
-- `英文 API 索引 <https://baoiad.readthedocs.io/en/latest/api.html>`_
-- `baoiad/registry.py <https://github.com/Baosight-xVue/BaoIAD/blob/master/baoiad/registry.py>`_
-- `baoiad/method_inventory.py <https://github.com/Baosight-xVue/BaoIAD/blob/master/baoiad/method_inventory.py>`_
+- `英文 API 索引 <../api.html>`_
+- `baoiad/registry.py <https://github.com/Baosight-xVue/BaoIAD/blob/osp/baoiad-1.1.0/baoiad/registry.py>`_
+- `baoiad/method_inventory.py <https://github.com/Baosight-xVue/BaoIAD/blob/osp/baoiad-1.1.0/baoiad/method_inventory.py>`_
 
 主要命名空间
 ------------
