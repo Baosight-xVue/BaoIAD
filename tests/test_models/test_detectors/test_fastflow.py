@@ -37,6 +37,7 @@ class TestFastFlowDetector(TestCase):
             backbone=dict(
                 type='TIMMBackbone',
                 model_name='resnet18',
+                pretrained=False,
                 features_only=True,
                 out_indices=(1, 2, 3),
                 frozen=True,
@@ -83,6 +84,12 @@ class TestFastFlowDetector(TestCase):
         assert isinstance(out, dict)
         assert 'loss' in out
         assert torch.isfinite(out['loss'])
+        out['loss'].backward()
+        for parameter in model.norms.parameters():
+            assert parameter.grad is not None
+            assert torch.isfinite(parameter.grad).all()
+            assert parameter.grad.abs().max() > 0
+        assert all(parameter.grad is None for parameter in model.backbone.parameters())
 
     def test_forward_predict(self):
         model = MODELS.build(self.cfg)

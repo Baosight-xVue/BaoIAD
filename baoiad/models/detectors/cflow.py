@@ -15,6 +15,7 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from mmengine.dist import get_world_size
 from baoiad.checkpoint import load_checkpoint as load_baoiad_checkpoint
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.registry import MODELS
@@ -115,9 +116,11 @@ def _generate_soft_permutation_matrix(n_feat: int, block_idx: int) -> torch.Tens
 
 
 def build_cflow_head(n_feat, condition_dim, coupling_blocks, clamp_alpha,
-                     permute_soft=False):
+                     permute_soft=False, author_protocol=False):
     """Build a conditional normalizing flow head using FrEIA."""
     if not HAS_FREIA:
+        if author_protocol:
+            raise ImportError('CFlow author training requires FrEIA.')
         return _FallbackCFlowHead(n_feat, condition_dim)
     coder = Ff.SequenceINN(n_feat)
     for block_idx in range(coupling_blocks):
@@ -128,9 +131,9 @@ def build_cflow_head(n_feat, condition_dim, coupling_blocks, clamp_alpha,
             subnet_constructor=subnet_fc,
             affine_clamping=clamp_alpha,
             global_affine_type='SOFTPLUS',
-            permute_soft=False,
+            permute_soft=permute_soft and author_protocol,
         )
-        if permute_soft:
+        if permute_soft and not author_protocol:
             block = coder[-1]
             matrix = _generate_soft_permutation_matrix(n_feat, block_idx)
             block.w_perm.data.copy_(matrix.view_as(block.w_perm))
@@ -183,6 +186,8 @@ class CFlowDetector(FlowBasedADModel):
         require_official_reference: bool = False,
         data_preprocessor=None,
         init_cfg=None,
+        cohort_normalization=False,
+        author_protocol=False,
         **kwargs,
     ):
         super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
@@ -207,17 +212,72 @@ class CFlowDetector(FlowBasedADModel):
             self.backbone = build_feature_extractor(
                 backbone, default_out_indices=(2, 3, 4), default_frozen=True)
 
+        if author_protocol:
+            # The author's ResNet uses reflection on the stem and padded 3x3 convolutions.
+            for layer in self.backbone.modules():
+                if isinstance(layer, nn.Conv2d) and any(layer.padding):
+                    layer.padding_mode = 'reflect'
+
         ch = self.backbone.out_channels
         pool_dims = list(ch)
         self.flows = nn.ModuleList([
             build_cflow_head(dim, condition_dim, coupling_blocks, clamp_alpha,
-                             permute_soft)
+                             permute_soft, author_protocol=author_protocol)
             for dim in pool_dims
         ])
 
         self.condition_dim = condition_dim
         self.fiber_batch_size = fiber_batch_size
+        self.author_protocol = author_protocol
         self._pe_cache = {}
+        self.requires_full_test_postprocess = cohort_normalization
+        self._collect_cohort = False
+        self._pending_predictions = []
+
+    def val_step(self, data):
+        if not self.requires_full_test_postprocess:
+            return super().val_step(data)
+        if get_world_size() != 1:
+            raise RuntimeError('CFlow cohort scoring requires a single evaluation process.')
+        self._collect_cohort = True
+        try:
+            return super().val_step(data)
+        except Exception:
+            self._pending_predictions.clear()
+            raise
+        finally:
+            self._collect_cohort = False
+
+    def test_step(self, data):
+        if not self.requires_full_test_postprocess:
+            return super().test_step(data)
+        return self.val_step(data)
+
+    @staticmethod
+    def _score_maps(layer_likelihoods, size):
+        layer_maps = []
+        for likelihood in layer_likelihoods:
+            probability = torch.exp(likelihood - likelihood.max())
+            layer_maps.append(F.interpolate(
+                probability.unsqueeze(1), size=size, mode='bilinear', align_corners=True,
+            ).squeeze(1))
+        score_map = sum(layer_maps)
+        return score_map.max() - score_map
+
+    def score_all(self):
+        pending = self._pending_predictions
+        self._pending_predictions = []
+        if not pending:
+            return []
+        samples = [sample for batch, _, _ in pending for sample in batch]
+        categories = {getattr(sample, 'cls_name', None) for sample in samples}
+        sizes = {size for _, _, size in pending}
+        if len(categories) != 1 or len(sizes) != 1:
+            raise ValueError('CFlow cohort scoring requires one category and one input size.')
+        batches = [layers for _, layers, _ in pending]
+        likelihoods = [torch.cat(layer_batches).double() for layer_batches in zip(*batches)]
+        maps = self._score_maps(likelihoods, sizes.pop())
+        return build_predict_results(samples, maps.flatten(1).amax(dim=1), maps)
 
     @torch.no_grad()
     def extract_features(self, x):
@@ -244,6 +304,13 @@ class CFlowDetector(FlowBasedADModel):
         e_r = feat.reshape(B, C, S).permute(0, 2, 1).reshape(E, C)
         return c_r, e_r, C, H, W, E
 
+    def _training_fibers(self, count, device):
+        if self.author_protocol:
+            if count < self.fiber_batch_size:
+                raise ValueError('CFlow author training requires a complete fiber batch at every scale.')
+            return torch.randperm(count, device='cpu').to(device)
+        return torch.randperm(count, device=device)
+
     def train_step(self, data, optim_wrapper):
         """Per-fiber-batch training matching anomalib's manual optimization.
 
@@ -264,7 +331,7 @@ class CFlowDetector(FlowBasedADModel):
         for feat, flow in zip(feats, self.flows):
             c_r, e_r, C, H, W, E = self._prepare_fiber_data(feat, B)
 
-            perm = torch.randperm(E, device=feat.device)
+            perm = self._training_fibers(E, feat.device)
             N = self.fiber_batch_size
             FIB = E // N  # drop remainder like anomalib
 
@@ -293,7 +360,7 @@ class CFlowDetector(FlowBasedADModel):
             total_loss = 0.0
             for feat, flow in zip(feats, self.flows):
                 c_r, e_r, C, H, W, E = self._prepare_fiber_data(feat, B)
-                perm = torch.randperm(E, device=feat.device)
+                perm = self._training_fibers(E, feat.device)
                 N = self.fiber_batch_size
                 FIB = E // N
                 for f in range(FIB):
@@ -305,7 +372,7 @@ class CFlowDetector(FlowBasedADModel):
             return {'loss': total_loss}
 
         elif mode == 'predict':
-            layer_maps = []
+            layer_likelihoods = []
             for feat, flow in zip(feats, self.flows):
                 c_r, e_r, C, H, W, E = self._prepare_fiber_data(feat, B)
 
@@ -318,20 +385,14 @@ class CFlowDetector(FlowBasedADModel):
                     z, log_jac_det = flow(e_r[start:end], [c_r[start:end]])
                     log_probs.append(get_logp(C, z, log_jac_det))
 
-                log_prob = torch.cat(log_probs)
-                log_prob = log_prob / C
-                # Match anomalib: convert likelihoods to relative probabilities
-                # before upsampling and invert the aggregated score map.
-                layer_prob = torch.exp(log_prob - log_prob.max())
-                layer_map = layer_prob.reshape(B, H, W)
-                layer_map = F.interpolate(
-                    layer_map.unsqueeze(1), size=inputs.shape[-2:],
-                    mode='bilinear', align_corners=True,
-                ).squeeze(1)
-                layer_maps.append(layer_map)
+                layer_likelihoods.append((torch.cat(log_probs) / C).reshape(B, H, W))
 
-            score_map = sum(layer_maps)
-            score_map = score_map.max() - score_map
+            if self._collect_cohort:
+                samples = build_predict_results(data_samples, inputs.new_zeros(B))
+                self._pending_predictions.append((samples, [layer.detach().cpu() for layer in layer_likelihoods], inputs.shape[-2:]))
+                return samples
+
+            score_map = self._score_maps(layer_likelihoods, inputs.shape[-2:])
             img_scores = score_map.view(B, -1).max(dim=1).values
 
             return build_predict_results(data_samples, img_scores, score_map)

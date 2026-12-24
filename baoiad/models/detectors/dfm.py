@@ -6,6 +6,7 @@ from typing import List, Union
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from baoiad.checkpoint import load_checkpoint
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.registry import MODELS
 from baoiad.models.base_ad_model import MemoryBankADModel
@@ -148,13 +149,26 @@ class DFMDetector(MemoryBankADModel):
         all_feats = torch.vstack(self._memory_bank)
         self.pca_model.fit(all_feats)
         if self.score_type == "nll":
-            reduced = self.pca_model.transform(all_feats)
+            # The pinned Anomalib PCA.fit centers its input in place before
+            # PCA.transform centers it again for the Gaussian fit.
+            reduced = self.pca_model.transform(all_feats - self.pca_model.mean)
             self.gaussian_model.fit(reduced.T)
         self._memory_bank = []
 
     def build_memory_bank(self):
         """Called by MemoryBankHook after training to fit PCA/Gaussian models."""
         self.fit()
+
+    def _load_from_state_dict(self, state_dict, prefix, *args):
+        for group in ('pca_model', 'gaussian_model'):
+            module = getattr(self, group)
+            for name, buffer in module.named_buffers(recurse=False):
+                saved = state_dict.get(f'{prefix}{group}.{name}')
+                if isinstance(saved, torch.Tensor):
+                    setattr(module, name, torch.empty_strided(
+                        saved.size(), saved.stride(), dtype=saved.dtype, device=buffer.device,
+                    ))
+        super()._load_from_state_dict(state_dict, prefix, *args)
 
     def _score(self, features: torch.Tensor, feature_shapes: tuple):
         """Compute anomaly scores and optional anomaly map."""
@@ -186,8 +200,6 @@ class DFMDetector(MemoryBankADModel):
             scores, score_map = self._score(features, feature_shapes)
             if score_map is not None:
                 score_map = F.interpolate(score_map, size=inputs.shape[-2:], mode="bilinear", align_corners=False)
-            else:
-                score_map = torch.zeros(inputs.shape[0], 1, inputs.shape[2], inputs.shape[3])
             return build_predict_results(data_samples, scores, score_map)
 
         return features
@@ -200,3 +212,31 @@ class DFMDetector(MemoryBankADModel):
             for m in self._blocks.values():
                 m.eval()
         return self
+
+
+@MODELS.register_module()
+class DFMCommunityFREDetector(DFMDetector):
+    """FRE scoring with fitted Anomalib PCA tensors and centered residuals."""
+
+    def __init__(self, pca_checkpoint, **kwargs):
+        super().__init__(score_type='fre', **kwargs)
+        if not pca_checkpoint:
+            raise ValueError('Set model.pca_checkpoint to the fitted category PCA state.')
+        state = load_checkpoint(pca_checkpoint, trusted=False)
+        if set(state) != {'mean', 'singular_vectors', 'singular_values', 'num_components'}:
+            raise ValueError('Expected all four Anomalib PCA buffers.')
+        mean, vectors, values = state['mean'], state['singular_vectors'], state['singular_values']
+        count = state['num_components']
+        if (mean.ndim != 1 or vectors.ndim != 2 or values.ndim != 1
+                or count.numel() != 1 or vectors.shape != (mean.numel(), int(count))
+                or values.numel() < int(count) or int(count) < 1):
+            raise ValueError('Inconsistent fitted PCA dimensions.')
+        for name, tensor in state.items():
+            setattr(self.pca_model, name, tensor)
+
+    def _score(self, features, feature_shapes):
+        centered = features - self.pca_model.mean
+        basis = self.pca_model.singular_vectors
+        residual = centered - torch.matmul(torch.matmul(centered, basis), basis.T)
+        squared = residual.square()
+        return squared.sum(dim=1), squared.reshape(feature_shapes).sum(dim=1, keepdim=True)

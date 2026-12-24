@@ -16,6 +16,12 @@ CutPaste creates synthetic anomalies by cut-and-paste augmentation of training p
 | [`cutpaste_rn18_256_mvtec_strict.py`](cutpaste_rn18_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`cutpaste_rn18_256_visa.py`](cutpaste_rn18_256_visa.py) | VisA |
 
+The [community GDE config](cutpaste_rn18_256_mvtec_community_gde.py) evaluates
+the image-level scorer from Runinho revision `10d8bf71df76d3a97f0106efee1d76f81d983149`.
+Pass a matching BaoIAD ResNet-18 checkpoint to `tools/test.py`. Set the same
+category and dataset root for the train and test loaders. The normal training
+images supply the Gaussian fit, and the output is an image anomaly score.
+
 <!-- BaoIAD repo-local evidence: start -->
 
 ### MVTec AD result summary

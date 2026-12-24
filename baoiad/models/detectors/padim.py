@@ -22,8 +22,19 @@ class PaDiMDetector(MemoryBankADModel):
 
     def __init__(self, backbone: Union[str, dict] = 'wide_resnet50_2',
                  d_reduced=None, eps=0.01, sigma=4.0,
-                 data_preprocessor=None, init_cfg=None, **kwargs):
+                 data_preprocessor=None, init_cfg=None, *,
+                 community_contraction=False, anomalib_fit=False, **kwargs):
         super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
+
+        if anomalib_fit:
+            if not isinstance(backbone, dict) or backbone.get('type') != 'TIMMBackbone':
+                raise ValueError('Anomalib PaDiM fit requires a TIMMBackbone config.')
+            import timm
+
+            # The reference builds an untrained model to resolve layer names
+            # before building the fitted backbone and drawing its channel subset.
+            timm.create_model(backbone['model_name'], pretrained=False,
+                              features_only=True, exportable=True)
 
         # Build backbone with TIMMBackbone support
         if isinstance(backbone, dict) and backbone.get('type') == 'TIMMBackbone':
@@ -45,30 +56,33 @@ class PaDiMDetector(MemoryBankADModel):
             d_reduced = self._N_FEATURES_DEFAULTS.get(backbone_name, 100)
         self.d_reduced = min(d_reduced, total_dim)
 
-        # Random dimension selection - match anomalib exactly:
-        # Use random.sample() without sorting (anomalib behavior)
-        rng = random.Random(42)
-        self.register_buffer('idx', torch.tensor(rng.sample(range(total_dim), self.d_reduced)))
+        if anomalib_fit:
+            indices = torch.randperm(total_dim)[:self.d_reduced].clone()
+        else:
+            rng = random.Random(42)
+            indices = torch.tensor(rng.sample(range(total_dim), self.d_reduced))
+        self.register_buffer('idx', indices)
 
         self.eps = eps
+        self.anomalib_fit = anomalib_fit
+        self.community_contraction = community_contraction or anomalib_fit
 
         # Gaussian smoothing (anomalib uses sigma=4, kernel_size=33)
         self.sigma = sigma
         if sigma > 0:
             kernel_size = 2 * int(4.0 * sigma + 0.5) + 1
-            self.blur = _GaussianBlur2d(sigma=sigma, kernel_size=kernel_size)
+            self.blur = _GaussianBlur2d(
+                sigma=sigma, kernel_size=kernel_size, reflect=anomalib_fit)
         else:
             self.blur = None
 
         # Buffers for Gaussian stats (will be set by fit())
         self.register_buffer('mean', None)
         self.register_buffer('cov_inv', None)
-        # Runtime-only feature cache: NOT serialized in state_dict. Resuming
-        # from a mid-training checkpoint should preserve this cache so fit() can
-        # still finalize the Gaussian statistics without re-running warmup.
+        # Save unfinished fit data so a resumed run can finalize the statistics.
         self._features = []
         self._register_state_dict_hook(self._save_feature_cache_to_state_dict)
-        self._register_load_state_dict_pre_hook(self._load_feature_cache_from_state_dict)
+        self._register_load_state_dict_pre_hook(self._prepare_fitted_state)
 
     @staticmethod
     def _save_feature_cache_to_state_dict(module, state_dict, prefix, local_metadata):
@@ -76,10 +90,14 @@ class PaDiMDetector(MemoryBankADModel):
             state_dict[prefix + '_feature_cache'] = torch.stack(module._features, dim=0)
         return state_dict
 
-    def _load_feature_cache_from_state_dict(
+    def _prepare_fitted_state(
         self, state_dict, prefix, local_metadata,
         strict, missing_keys, unexpected_keys, error_msgs,
     ):
+        for name in ('mean', 'cov_inv'):
+            fitted = state_dict.get(prefix + name)
+            if isinstance(fitted, torch.Tensor) and getattr(self, name) is None:
+                setattr(self, name, torch.empty_like(fitted, device=self.idx.device))
         key = prefix + '_feature_cache'
         if key not in state_dict:
             return
@@ -96,8 +114,9 @@ class PaDiMDetector(MemoryBankADModel):
         f3 = F.interpolate(f3, size=(H, W), mode='nearest')
         feat = torch.cat([f1, f2, f3], dim=1)  # B, C, H, W
         # Select random dimensions
-        feat = feat[:, self.idx]
-        return feat  # B, d_reduced, H, W
+        if self.anomalib_fit:
+            return torch.index_select(feat, 1, self.idx)
+        return feat[:, self.idx]
 
     def fit(self):
         """Compute Gaussian statistics from collected features."""
@@ -105,16 +124,16 @@ class PaDiMDetector(MemoryBankADModel):
             return
         # _features: list of (d, H, W) tensors (on CPU)
         all_feats = torch.stack(self._features, dim=0)  # N, d, H, W
-        N, d, H, W = all_feats.shape
-        # Reshape to (H*W, N, d)
-        all_feats = all_feats.permute(2, 3, 0, 1).reshape(H * W, N, d)
-        mean = all_feats.mean(dim=1)  # H*W, d
-        diff = all_feats - mean.unsqueeze(1)  # H*W, N, d
-        cov = torch.bmm(diff.transpose(1, 2), diff) / max(N - 1, 1)  # H*W, d, d
-        cov = cov + self.eps * torch.eye(d, device=cov.device).unsqueeze(0)
-        # Cholesky-based inversion is more numerically stable than torch.linalg.inv
-        # for symmetric positive-definite covariance matrices.
-        cov_inv = torch.cholesky_inverse(torch.linalg.cholesky(cov))  # H*W, d, d
+        if self.anomalib_fit:
+            mean, cov_inv = self._fit_anomalib_gaussian(all_feats)
+        else:
+            N, d, H, W = all_feats.shape
+            by_position = all_feats.permute(2, 3, 0, 1).reshape(H * W, N, d)
+            mean = by_position.mean(dim=1)
+            diff = by_position - mean.unsqueeze(1)
+            cov = torch.bmm(diff.transpose(1, 2), diff) / max(N - 1, 1)
+            cov = cov + self.eps * torch.eye(d, device=cov.device).unsqueeze(0)
+            cov_inv = torch.cholesky_inverse(torch.linalg.cholesky(cov))
 
         # Move to model device (features are collected on CPU but model may be on GPU);
         # use the always-present `idx` buffer instead of `next(self.parameters())`,
@@ -123,6 +142,24 @@ class PaDiMDetector(MemoryBankADModel):
         self.register_buffer('mean', mean.to(device))
         self.register_buffer('cov_inv', cov_inv.to(device))
         self._features = []
+
+    def _fit_anomalib_gaussian(self, features):
+        """Fit the covariance at each location in Anomalib's reduction order."""
+        count, channels, height, width = features.shape
+        if count < 2:
+            raise ValueError('Anomalib PaDiM fit requires at least two normal images.')
+        vectors = features.view(count, channels, height * width)
+        mean = vectors.mean(dim=0)
+        cov = features.new_empty(channels, channels, height * width)
+        identity = torch.eye(channels, dtype=features.dtype, device=features.device)
+        for position in range(height * width):
+            observations = vectors[:, :, position]
+            centered = observations - observations.mean(dim=0)
+            cov[:, :, position] = (
+                (centered.T @ centered) / (count - 1) + self.eps * identity
+            )
+        precision = torch.linalg.inv(cov.permute(2, 0, 1) + 1e-5 * identity)
+        return mean.T, precision
 
     def _move_inputs_to_device(self, inputs: Any) -> Any:
         device = self.idx.device
@@ -174,12 +211,16 @@ class PaDiMDetector(MemoryBankADModel):
                     'Call build_memory_bank()/fit() before predict.'
                 )
             B, d, H, W = feats.shape
-            # Compute Mahalanobis distance
-            feats_r = feats.permute(0, 2, 3, 1).reshape(B, H * W, d)  # B, HW, d
-            diff = feats_r - self.mean.unsqueeze(0)  # B, HW, d
-            maha = torch.einsum('bhd,hde,bhe->bh', diff, self.cov_inv, diff)  # B, HW
-            maha = torch.sqrt(torch.clamp(maha, min=0))
-            score_map = maha.reshape(B, 1, H, W)
+            if self.community_contraction:
+                centered = feats.reshape(B, d, H * W) - self.mean.transpose(0, 1)
+                by_position = centered.permute(2, 0, 1)
+                row_times_precision = by_position @ self.cov_inv
+                squared = (row_times_precision * by_position).sum(dim=-1).transpose(0, 1)
+            else:
+                feats_r = feats.permute(0, 2, 3, 1).reshape(B, H * W, d)
+                diff = feats_r - self.mean.unsqueeze(0)
+                squared = torch.einsum('bhd,hde,bhe->bh', diff, self.cov_inv, diff)
+            score_map = squared.clamp_min(0).sqrt().reshape(B, 1, H, W)
             score_map = F.interpolate(score_map, size=inputs.shape[-2:], mode='bilinear', align_corners=False)
 
             # Apply Gaussian smoothing (per anomalib / original paper)
@@ -195,22 +236,28 @@ class PaDiMDetector(MemoryBankADModel):
 class _GaussianBlur2d(nn.Module):
     """2D Gaussian blur using depthwise convolution."""
 
-    def __init__(self, sigma: float, kernel_size: int):
+    def __init__(self, sigma: float, kernel_size: int, *, reflect: bool = False):
         super().__init__()
         self.kernel_size = kernel_size
         self.sigma = sigma
+        self.reflect = reflect
         # Build 1D Gaussian kernel
         x = torch.arange(kernel_size).float() - kernel_size // 2
         gauss = torch.exp(-x.pow(2) / (2 * sigma ** 2))
         gauss = gauss / gauss.sum()
         # 2D kernel via outer product
         kernel_2d = gauss.unsqueeze(1) * gauss.unsqueeze(0)  # (K, K)
+        if reflect:
+            kernel_2d = kernel_2d / kernel_2d.sum(dim=-1).sum(dim=-1)
         kernel_2d = kernel_2d.unsqueeze(0).unsqueeze(0)  # (1, 1, K, K)
         self.register_buffer('kernel', kernel_2d)
         self.padding = kernel_size // 2
 
     def forward(self, x):
         # x: (B, C, H, W) — apply per-channel
-        B, C, H, W = x.shape
-        kernel = self.kernel.expand(C, -1, -1, -1)
-        return F.conv2d(x, kernel, padding=self.padding, groups=C)
+        channels = x.shape[1]
+        kernel = self.kernel.expand(channels, -1, -1, -1)
+        if self.reflect:
+            x = F.pad(x, (self.padding,) * 4, mode='reflect')
+            return F.conv2d(x, kernel, groups=channels)
+        return F.conv2d(x, kernel, padding=self.padding, groups=channels)

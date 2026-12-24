@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.abspath("../.."))
 project = "BaoIAD"
 copyright = ""
 author = "Baosight-xVue and BaoIAD Contributors"
-release = "1.1.0"
+release = "1.2.0"
 
 # -- General configuration ---------------------------------------------------
 

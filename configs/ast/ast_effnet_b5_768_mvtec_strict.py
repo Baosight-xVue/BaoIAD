@@ -13,26 +13,26 @@ score_map_size = img_size // 4
 data_root = 'data/mvtec_ad'
 
 train_pipeline = [
-    dict(type='LoadImage'),
-    dict(type='LoadMask'),
-    dict(type='ResizeAD', size=img_size),
-    dict(type='NormalizeAD'),
+    dict(type='LoadImage', backend='pil'),
+    dict(type='LoadMask', backend='pil', to_binary=False),
+    dict(type='ASTAuthorInput', image_size=img_size, mask_size=score_map_size),
     dict(type='PackADInputs'),
 ]
 
 test_pipeline = [
-    dict(type='LoadImage'),
-    dict(type='LoadMask'),
-    dict(type='ResizeAD', size=img_size),
-    dict(type='NormalizeAD'),
+    dict(type='LoadImage', backend='pil'),
+    dict(type='LoadMask', backend='pil', to_binary=False),
+    dict(type='ASTAuthorInput', image_size=img_size, mask_size=score_map_size),
     dict(type='PackADInputs'),
 ]
 
 train_dataloader = dict(
     batch_size=8,
-    num_workers=4,
-    persistent_workers=True,
-    sampler=dict(type='DefaultSampler', shuffle=True),
+    num_workers=0,
+    persistent_workers=False,
+    pin_memory=True,
+    drop_last=True,
+    sampler=dict(type='PersistentShuffleSampler', shuffle=True),
     dataset=dict(
         type='MVTecADDataset',
         data_root=data_root,
@@ -44,8 +44,9 @@ train_dataloader = dict(
 
 test_dataloader = dict(
     batch_size=16,
-    num_workers=4,
-    persistent_workers=True,
+    num_workers=0,
+    persistent_workers=False,
+    pin_memory=True,
     sampler=dict(type='DefaultSampler', shuffle=False),
     dataset=dict(
         type='MVTecADDataset',
@@ -77,7 +78,13 @@ test_evaluator = [
         resize_mask=score_map_size,
     ),
 ]
-val_evaluator = test_evaluator
+# The release trainers only record image-level AUROC at each observation.
+val_evaluator = [
+    dict(
+        type='AnomalyDetectionMetric',
+        metrics=['image_auroc', 'image_auroc_mean', 'image_auroc_max'],
+    ),
+]
 
 train_cfg = dict(by_epoch=True, max_epochs=72, val_interval=24)
 
@@ -87,7 +94,7 @@ optim_wrapper = dict(
 
 model = dict(
     type='ASTDetector',
-    backbone='tf_efficientnet_b5',
+    backbone=dict(type='ASTAuthorEfficientNetB5', weights_path=''),
     extract_layer=35,
     n_feat=304,
     map_len=24,
@@ -105,5 +112,7 @@ model = dict(
     pos_enc_dim=32,
     use_gamma=True,
     training_phase='student',
+    author_rgb_training=True,
     image_score_mode='mean',
+    mean_before_upsampling=True,
 )

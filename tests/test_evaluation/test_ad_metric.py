@@ -1,5 +1,7 @@
 """Tests for AnomalyDetectionMetric."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
@@ -30,6 +32,32 @@ def _make_sample(pred_score, gt_label, cls_name='bottle', H=32, W=32, anomalous_
     return s
 
 
+@pytest.mark.parametrize(
+    'relative_config,field',
+    [
+        ('cutpaste/cutpaste_rn18_256_mvtec_community_gde.py', 'val_evaluator'),
+        ('cutpaste/cutpaste_rn18_256_mvtec_community_gde.py', 'test_evaluator'),
+        ('dfkde/dfkde_256_mvtec_community.py', 'test_evaluator'),
+    ],
+)
+def test_image_only_community_metric_config_builds_runner_evaluator(relative_config, field):
+    from mmengine.config import Config
+    from mmengine.registry import DefaultScope
+    from mmengine.runner import Runner
+
+    baoiad.register_all_modules()
+    config_root = Path(__file__).resolve().parents[2] / 'configs'
+    cfg = Config.fromfile(config_root / relative_config)
+    with DefaultScope.overwrite_default_scope('baoiad'):
+        evaluator = Runner.build_evaluator(None, cfg[field])
+
+    metric, = evaluator.metrics
+    assert isinstance(metric, AnomalyDetectionMetric)
+    assert metric.metric_names == ['image_auroc']
+    evaluator.process([_make_sample(0.1, 0), _make_sample(0.8, 1)])
+    assert evaluator.evaluate(2)['ad/image_auroc'] == 1.
+
+
 class TestAnomalyDetectionMetric:
     def test_unknown_metric_raises(self):
         with pytest.raises(ValueError, match='Unsupported metrics'):
@@ -42,6 +70,15 @@ class TestAnomalyDetectionMetric:
         result = metric.compute_metrics(metric.results)
         assert 'image_auroc' in result
         assert 0.0 <= result['image_auroc'] <= 1.0
+
+    def test_image_only_accepts_masks_without_predictions(self):
+        metric = AnomalyDetectionMetric(metrics=['image_auroc', 'image_ap'])
+        samples = [_make_sample(0.1, 0).to_dict(), _make_sample(0.9, 1).to_dict()]
+        for sample in samples:
+            del sample['pred_anomaly_map']
+        metric.process({}, samples)
+        result = metric.evaluate(len(samples))
+        assert result['ad/image_auroc'] == result['ad/image_ap'] == 1.0
 
     def test_perfect_predictions(self):
         metric = AnomalyDetectionMetric(metrics=['image_auroc'])
@@ -74,6 +111,20 @@ class TestAnomalyDetectionMetric:
             metric.process({}, [s])
         # Should not raise
         metric.compute_metrics(metric.results)
+
+    @pytest.mark.parametrize('channel_on_mask', [False, True])
+    def test_cflow_same_spatial_shape_preserves_float64_scores(self, channel_on_mask):
+        metric = AnomalyDetectionMetric(metrics=['pixel_auroc'], cflow_release_pro=True)
+        sample = _make_sample(0.5, 1, H=2, W=3)
+        scores = torch.full((2, 3), 0.5 + 2**-40, dtype=torch.float64)
+        sample.pred_anomaly_map = scores if channel_on_mask else scores.unsqueeze(0)
+        if channel_on_mask:
+            sample.gt_mask = sample.gt_mask.unsqueeze(0)
+        metric.process({}, [sample])
+        collected, = metric.results
+        assert collected['gt_mask_shape'] == (2, 3)
+        assert collected['pred_anomaly_map'].dtype == np.float64
+        np.testing.assert_array_equal(collected['pred_anomaly_map'], scores.numpy().ravel())
 
     def test_multi_class_results(self):
         """Per-class results should appear in output."""
@@ -146,6 +197,21 @@ class TestAnomalyDetectionMetric:
         result = metric.compute_metrics(metric.results)
         assert 'aupro' in result
         assert 0.0 <= result['aupro'] <= 1.0
+
+    @pytest.mark.parametrize('limit', [0.05, 0.30])
+    def test_generic_aupro_integration_limit(self, limit):
+        # All scores tie: the interpolated PRO curve runs from (0,0) to (1,1).
+        metric = AnomalyDetectionMetric(metrics=['aupro'], aupro_max_fpr=limit)
+        sample = _make_sample(0.5, 1, anomalous_region=True)
+        sample.pred_anomaly_map = torch.zeros_like(sample.pred_anomaly_map)
+        metric.process({}, [sample])
+        assert metric.compute_metrics(metric.results)['aupro'] == pytest.approx(limit / 2)
+
+    def test_aupro_rejects_unsupported_cutoffs(self):
+        with pytest.raises(ValueError, match='aupro_max_fpr'):
+            AnomalyDetectionMetric(metrics=['aupro'], aupro_max_fpr=0)
+        with pytest.raises(ValueError, match='generic AU-PRO'):
+            AnomalyDetectionMetric(metrics=['aupro'], aupro_max_fpr=0.05, cflow_release_pro=True)
 
     def test_anomaly_map_mean_metric_matches_global_map_mean(self):
         metric = AnomalyMapMeanMetric()
@@ -247,6 +313,31 @@ class TestAnomalyDetectionMetric:
         result = metric.compute_metrics(metric.results)
         assert result['image_auroc'] == pytest.approx(0.5)
         assert metric._minmax_normalize(np.array([5.0, 5.0])).tolist() == [0.0, 0.0]
+
+    def test_author_float32_normalization_preserves_near_constant_ranking(self):
+        metrics = ['image_auroc']
+        legacy = AnomalyDetectionMetric(metrics=metrics, normalize_image_scores=True)
+        author = AnomalyDetectionMetric(metrics=metrics, normalize_image_scores='torch_float32')
+        samples = [_make_sample(0.1, 0), _make_sample(0.1000001, 1)]
+        legacy.process({}, samples)
+        author.process({}, samples)
+        assert legacy.compute_metrics(legacy.results)['image_auroc'] == 0.5
+        assert author.compute_metrics(author.results)['image_auroc'] == 1.0
+
+        author.results.clear()
+        author.process({}, [_make_sample(0.1, 0), _make_sample(0.1, 1)])
+        with pytest.raises(ValueError, match='float32 min-max'):
+            author.compute_metrics(author.results)
+
+    def test_nonzero_ground_truth_keeps_grayscale_anomalies(self):
+        sample = _make_sample(1.0, 1, H=2, W=2)
+        sample.gt_mask = torch.tensor([[0.0, 0.5], [0.0, 0.0]])
+        sample.pred_anomaly_map = torch.tensor([[0.0, 1.0], [0.0, 0.0]])
+        default = AnomalyDetectionMetric(metrics=['pixel_auroc'])
+        strict = AnomalyDetectionMetric(metrics=['pixel_auroc'], gt_mask_nonzero_is_anomaly=True)
+        for metric, expected in [(default, 0.0), (strict, 1.0)]:
+            metric.process({}, [sample])
+            assert metric.compute_metrics(metric.results)['pixel_auroc'] == expected
 
     def test_image_score_field_can_switch_primary_image_metrics(self):
         metric = AnomalyDetectionMetric(

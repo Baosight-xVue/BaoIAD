@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.0
+
+Includes the standard and exact PatchCore ONNX export paths, custom operator sources, network component export and sample-level checks.
+
 ## v1.1.0 — Unreleased
 
 This release candidate prepares BaoIAD for its public organization release.

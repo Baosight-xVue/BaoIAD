@@ -10,7 +10,7 @@ body:
     id: baoiad_version
     attributes:
       label: BaoIAD version or exact commit
-      placeholder: v1.1.0 or a full commit SHA
+      placeholder: v1.2.0 or a full commit SHA
     validations:
       required: true
   - type: textarea

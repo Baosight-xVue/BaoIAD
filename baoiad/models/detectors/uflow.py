@@ -238,19 +238,19 @@ class CaitFeatureExtractor(nn.Module):
     Ported from anomalib's UFlow implementation.
     """
 
-    def __init__(self, input_size=448):
+    def __init__(self, input_size=448, pretrained=True):
         super().__init__()
         import timm
         self.input_size = input_size
-        overlays = resolve_cait_pretrained_overlays()
+        overlays = resolve_cait_pretrained_overlays() if pretrained else {}
         self.extractor1 = timm.create_model(
             'cait_m48_448',
-            pretrained=True,
+            pretrained=pretrained,
             pretrained_cfg_overlay=overlays.get('cait_m48_448'),
         )
         self.extractor2 = timm.create_model(
             'cait_s24_224',
-            pretrained=True,
+            pretrained=pretrained,
             pretrained_cfg_overlay=overlays.get('cait_s24_224'),
         )
         self.channels = [768, 384]
@@ -357,6 +357,7 @@ class UFlowDetector(FlowBasedADModel):
         compute_nfa_in_predict=False,
         data_preprocessor=None,
         init_cfg=None,
+        pretrained_mcait=True,
         **kwargs,
     ):
         super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
@@ -371,7 +372,9 @@ class UFlowDetector(FlowBasedADModel):
         if isinstance(backbone, dict):
             backbone = backbone.get('backbone_name', backbone.get('model_name', 'resnet18'))
         if backbone == 'mcait':
-            self.feature_extractor = CaitFeatureExtractor(input_size=input_size[0])
+            self.feature_extractor = CaitFeatureExtractor(
+                input_size=input_size[0], pretrained=pretrained_mcait,
+            )
         else:
             self.feature_extractor = LayerNormFeatureExtractor(backbone, input_size)
         self.flow = self._build_flow(flow_steps)

@@ -4,6 +4,7 @@ Wraps open_clip models for CLIP-based anomaly detection methods.
 """
 import contextlib
 import importlib
+import inspect
 import os
 import sys
 
@@ -111,6 +112,7 @@ class OpenCLIPBackbone(BaseModule):
             self.cache_dir = cache_dir
             self.hf_endpoint = hf_endpoint
             create_fn = open_clip.create_model_and_transforms
+            supports_load_weights = 'load_weights' in inspect.signature(create_fn).parameters
 
             # When loading a local file, create model without weights then
             # load manually to handle TorchScript archives in PyTorch >= 2.6.
@@ -127,9 +129,10 @@ class OpenCLIPBackbone(BaseModule):
                 else:
                     create_kwargs = dict(
                         pretrained='',
-                        load_weights=False,
                         force_quick_gelu=force_quick_gelu,
                     )
+                    if supports_load_weights:
+                        create_kwargs['load_weights'] = False
                     if image_size is not None:
                         create_kwargs['force_image_size'] = image_size
                     self.model, _, self.preprocess = create_fn(
@@ -165,10 +168,11 @@ class OpenCLIPBackbone(BaseModule):
                     )
                 else:
                     create_kwargs = dict(
-                        pretrained=effective_pretrained,
-                        load_weights=load_weights,
+                        pretrained=effective_pretrained if (load_weights or supports_load_weights) else None,
                         force_quick_gelu=force_quick_gelu,
                     )
+                    if supports_load_weights:
+                        create_kwargs['load_weights'] = load_weights
                     if image_size is not None:
                         create_kwargs['force_image_size'] = image_size
                     if cache_dir is not None:

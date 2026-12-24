@@ -14,7 +14,7 @@ reproducible, and honest about their validation boundary.
 
 ## Development workflow
 
-1. Fork the organization repository and branch from the current `master`.
+1. Fork the organization repository and branch from the current `main`.
 2. Keep the change focused. Do not commit datasets, pretrained weights,
    experiment outputs, caches, credentials, or internal paths.
 3. Follow the detailed

@@ -19,9 +19,9 @@ class TestOpenCLIPBackbone(TestCase):
     def test_open_clip_kwargs_are_forwarded(self):
         calls = {}
 
-        def fake_create_model_and_transforms(model_name, **kwargs):
+        def fake_create_model_and_transforms(model_name, *, load_weights=True, **kwargs):
             calls['model_name'] = model_name
-            calls['kwargs'] = kwargs
+            calls['kwargs'] = dict(kwargs, load_weights=load_weights)
             return _FakeClipModel(), None, 'preprocess'
 
         fake_open_clip = SimpleNamespace(
@@ -54,3 +54,20 @@ class TestOpenCLIPBackbone(TestCase):
         self.assertEqual(calls['kwargs']['force_image_size'], 240)
         self.assertFalse(calls['kwargs']['load_weights'])
         self.assertEqual(backbone.tokenize(['hello']), ['hello'])
+
+    def test_upstream_factory_does_not_receive_fork_load_weights_kwarg(self):
+        def upstream_factory(name, *, pretrained, force_quick_gelu):
+            self.assertEqual(name, 'ViT-B-16-plus-240')
+            self.assertEqual(pretrained, 'laion400m_e31')
+            self.assertFalse(force_quick_gelu)
+            return _FakeClipModel(), None, 'preprocess'
+
+        module = SimpleNamespace(
+            __name__='open_clip',
+            create_model_and_transforms=upstream_factory,
+            get_tokenizer=lambda _: None,
+            tokenize=lambda texts: texts,
+        )
+        with patch('baoiad.models.backbones.clip_backbone._import_open_clip',
+                   return_value=module):
+            OpenCLIPBackbone(model_name='ViT-B-16-plus-240', pretrained='laion400m_e31')

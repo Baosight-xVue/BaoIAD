@@ -10,9 +10,23 @@ from typing import Iterator, Optional, Sized
 import torch
 from mmengine.dist import get_dist_info, sync_random_seed
 from mmengine.registry import DATA_SAMPLERS as MMENGINE_DATA_SAMPLERS
-from torch.utils.data import Sampler
+from mmengine.registry import FUNCTIONS
+from torch.utils.data import RandomSampler, Sampler
 
 from baoiad.registry import DATA_SAMPLERS
+
+
+@FUNCTIONS.register_module()
+def keep_torch_worker_seed(_worker_id: int) -> None:
+    """Keep the worker random state set by PyTorch instead of reseeding it in MMEngine."""
+
+
+@DATA_SAMPLERS.register_module()
+class PyramidFlowAuthorSampler(RandomSampler):
+    """Accept MMEngine's seed argument and use the hook's shared generator."""
+
+    def __init__(self, dataset: Sized, seed: Optional[int] = None) -> None:
+        super().__init__(dataset)
 
 
 @DATA_SAMPLERS.register_module(force=True)

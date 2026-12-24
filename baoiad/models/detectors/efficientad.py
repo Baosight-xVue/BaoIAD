@@ -562,6 +562,12 @@ class EfficientADDetector(KnowledgeDistillationADModel):
             self.qb_ae.copy_(torch.quantile(ae_flat, 0.995))
             logger.info("Quantile normalization stats computed.")
 
+    def _calibrate_maps(self, map_st, map_ae):
+        if self._is_quantiles_set():
+            map_st = 0.1 * (map_st - self.qa_st) / (self.qb_st - self.qa_st + 1e-8)
+            map_ae = 0.1 * (map_ae - self.qa_ae) / (self.qb_ae - self.qa_ae + 1e-8)
+        return map_st, map_ae
+
     def forward(self, inputs, data_samples=None, mode='tensor'):
         """Forward pass.
 
@@ -631,9 +637,7 @@ class EfficientADDetector(KnowledgeDistillationADModel):
             map_st = F.interpolate(map_st, size=image_size, mode='bilinear', align_corners=False)
             map_ae = F.interpolate(map_ae, size=image_size, mode='bilinear', align_corners=False)
 
-            if self._is_quantiles_set():
-                map_st = 0.1 * (map_st - self.qa_st) / (self.qb_st - self.qa_st + 1e-8)
-                map_ae = 0.1 * (map_ae - self.qa_ae) / (self.qb_ae - self.qa_ae + 1e-8)
+            map_st, map_ae = self._calibrate_maps(map_st, map_ae)
 
             score_map = 0.5 * map_st + 0.5 * map_ae
             img_scores = torch.amax(score_map, dim=(-2, -1))
@@ -646,3 +650,41 @@ class EfficientADDetector(KnowledgeDistillationADModel):
         super().train(mode)
         self.teacher.eval()
         return self
+
+
+@MODELS.register_module()
+class EfficientADCalibratedDetector(EfficientADDetector):
+    """EfficientAD-S prediction from a complete fixed-geometry calibrated state."""
+
+    def __init__(self, calibrated_checkpoint, data_preprocessor=None):
+        super().__init__(
+            pdn_variant='small', padding=True, pad_maps=False,
+            teacher_pretrained=None, data_preprocessor=data_preprocessor,
+        )
+        if not calibrated_checkpoint:
+            raise ValueError('Set model.calibrated_checkpoint to a calibrated EfficientAD state.')
+        state = load_baoiad_checkpoint(calibrated_checkpoint, trusted=False)['state_dict']
+        self.load_state_dict(state, strict=True)
+        if not all(torch.isfinite(state[name]).all() for name in (
+            'teacher_mean', 'teacher_std', 'qa_st', 'qb_st', 'qa_ae', 'qb_ae',
+        )):
+            raise ValueError('EfficientAD teacher statistics and quantiles must be finite.')
+        if not (self.teacher_std > 0).all():
+            raise ValueError('EfficientAD teacher standard deviations must be positive.')
+        if not (self.qb_st > self.qa_st and self.qb_ae > self.qa_ae):
+            raise ValueError('EfficientAD requires non-degenerate calibration for both branches.')
+
+    def _calibrate_maps(self, map_st, map_ae):
+        return (
+            0.1 * (map_st - self.qa_st) / (self.qb_st - self.qa_st),
+            0.1 * (map_ae - self.qa_ae) / (self.qb_ae - self.qa_ae),
+        )
+
+    def forward(self, inputs, data_samples=None, mode='predict'):
+        if mode != 'predict' or self.training:
+            raise ValueError('Calibrated EfficientAD requires eval mode and predict.')
+        if isinstance(inputs, (list, tuple)):
+            inputs = torch.stack(inputs)
+        if inputs.shape[-2:] != (256, 256):
+            raise ValueError('Calibrated EfficientAD requires 256×256 inputs.')
+        return super().forward(inputs, data_samples, mode)

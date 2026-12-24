@@ -4,8 +4,7 @@ on:
   pull_request:
   push:
     branches:
-      - master
-      - codex/waic-release
+      - main
 
 permissions:
   contents: read
@@ -76,7 +75,7 @@ jobs:
           import torch
           import baoiad
 
-          assert baoiad.__version__ == "1.1.0"
+          assert baoiad.__version__ == "1.2.0"
           assert torch.cuda.is_available() is False
           PY
           python tools/check_install.py --offline --json
@@ -103,6 +102,14 @@ jobs:
             tests/test_registry.py \
             tests/test_release \
             tests/test_runtime_policy.py
+      - name: Run portable examples and paper replays
+        run: |
+          python examples/run_existing/quick_demo.py
+          bash examples/custom_method/run_demo.sh
+          python examples/run_existing/deployment_regression.py
+          python examples/uniad/verify_uniad_receipts.py
+          python examples/aa_clip/compare.py
+          python -m pytest -q examples/run_existing/tests
 
   optional-extras:
     name: Optional extra / ${{ matrix.extra }}
@@ -255,8 +262,8 @@ jobs:
             dist/*.whl
           cd "${{ runner.temp }}"
           "$PACKAGE_PYTHON" -c \
-            'import baoiad; assert baoiad.__version__ == "1.1.0"'
+            'import baoiad; assert baoiad.__version__ == "1.2.0"'
           "$PACKAGE_PYTHON" -m pip uninstall --yes baoiad
           "$PACKAGE_PYTHON" -m pip install --no-deps "$GITHUB_WORKSPACE"/dist/*.tar.gz
           "$PACKAGE_PYTHON" -c \
-            'import baoiad; assert baoiad.__version__ == "1.1.0"'
+            'import baoiad; assert baoiad.__version__ == "1.2.0"'

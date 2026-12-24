@@ -15,8 +15,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 if '--cpu' in sys.argv:
-    os.environ['CUDA_VISIBLE_DEVICES'] = ''
-    os.environ['PYTORCH_MPS_DISABLE'] = '1'
+    from tools.runtime_options import select_cpu
+    select_cpu()
 
 from mmengine.config import Config, DictAction
 from mmengine.runner import Runner
@@ -25,6 +25,7 @@ from mmengine.runner import Runner
 def parse_args():
     parser = argparse.ArgumentParser(description='Train ViTAD with exact official order replay.')
     parser.add_argument('config', help='Train config file path')
+    parser.add_argument('--protocol', choices=('author-reference',), help='Reproduce the configured evaluation behavior.')
     parser.add_argument('--work-dir', help='Working directory to save logs and models')
     parser.add_argument(
         '--order-file',
@@ -135,6 +136,8 @@ def main():
     import baoiad  # noqa: F401
 
     cfg = _load_cfg(args)
+    from tools.test_protocol_guard import enforce_training_protocol
+    enforce_training_protocol(cfg, args.config, args.protocol, validation_loader_key='val_dataloader')
     classes = _configured_classes(cfg)
     epochs = int(cfg.train_cfg.max_epochs)
     order_file = _resolve_order_file(args.order_file, cfg, classes, epochs)
@@ -143,12 +146,12 @@ def main():
     from baoiad.checkpoint import checkpoint_loading_policy
 
     with checkpoint_loading_policy(args.trusted_checkpoint):
+        from tools.runtime_options import check_launcher, resume_checkpoint
+        check_launcher(cfg)
+        checkpoint = resume_checkpoint(cfg.work_dir) if args.resume else None
         runner = Runner.from_cfg(cfg)
-        if args.resume:
-            resume_path = Path(cfg.work_dir) / 'last_checkpoint'
-            if resume_path.exists():
-                checkpoint_path = resume_path.read_text().strip()
-                runner.resume(checkpoint_path)
+        if checkpoint:
+            runner.resume(checkpoint)
         runner.train()
 
 

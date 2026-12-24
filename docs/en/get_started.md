@@ -1,5 +1,7 @@
 # Get Started
 
+These MVTec training examples use Test for validation under the author protocol. Use a separate validation split for independent selection. Only load verified configs, bundles and weights.
+
 ## Prerequisites
 
 - Python 3.10 or 3.12 (the release-verified versions)
@@ -80,7 +82,7 @@ Place each dataset under `$BAOIAD_DATA_ROOT/<dataset_name>/` (e.g., `data/mvtec_
 Train PatchCore on MVTec AD (all categories):
 
 ```bash
-python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
+python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py --protocol author-reference \
     --work-dir runs/patchcore_mvtec
 ```
 
@@ -96,7 +98,7 @@ After training completes, evaluate the model:
 
 ```bash
 python tools/test.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
-    runs/patchcore_mvtec/best.pth \
+    "$(cat runs/patchcore_mvtec/last_checkpoint)" \
     --work-dir runs/patchcore_mvtec
 ```
 
@@ -105,11 +107,16 @@ python tools/test.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
 Override the dataset category from the command line:
 
 ```bash
-python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
+python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py --protocol author-reference \
     --work-dir runs/patchcore_bottle \
     --cfg-options \
+    train_dataloader.dataset.data_root=data/mvtec_ad \
     train_dataloader.dataset.cls_names="['bottle']" \
     train_dataloader.dataset.multi_class=False \
+    val_dataloader.dataset.data_root=data/mvtec_ad \
+    val_dataloader.dataset.cls_names="['bottle']" \
+    val_dataloader.dataset.multi_class=False \
+    test_dataloader.dataset.data_root=data/mvtec_ad \
     test_dataloader.dataset.cls_names="['bottle']" \
     test_dataloader.dataset.multi_class=False
 ```
@@ -131,7 +138,7 @@ runs/patchcore_mvtec/
 ├── <timestamp>/
 │   ├── vis_data/          # Visualization outputs (when enabled)
 │   └── <timestamp>.log    # Training log
-├── best.pth               # Best checkpoint
+├── last_checkpoint        # Path to latest checkpoint
 ├── last_checkpoint        # Path to latest checkpoint (for resume)
 └── <epoch>.pth            # Periodic checkpoints
 ```

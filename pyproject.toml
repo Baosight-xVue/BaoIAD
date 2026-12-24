@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "baoiad"
-version = "1.1.0"
+version = "1.2.0"
 description = "BaoIAD: Unified Industrial Anomaly Detection Benchmark (OpenMMLab style)"
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE.anomalib14"]
 authors = [
     {name = "Chenjie Xu"},
     {name = "Yang Zhang"},
@@ -40,9 +40,22 @@ dependencies = [
     "numpy",
 ]
 
+[project.scripts]
+baoiad = "baoiad.deploy.cli:main"
+
 [project.optional-dependencies]
+export-onnx = ["onnx>=1.16", "onnxscript>=0.3", "onnxruntime>=1.20"]
+export-onnx-cuda = ["onnx>=1.16", "onnxscript>=0.3", "onnxruntime-gpu>=1.20"]
+export-openvino = ["onnx>=1.16", "onnxscript>=0.3", "openvino>=2024.0"]
+export-tensorrt = ["onnx>=1.16", "onnxscript>=0.3", "tensorrt-cu12>=10"]
+export-coreml = ["coremltools>=8"]
+export-coreai = ["coreai-torch==0.4.4; python_version >= '3.11'"]
+anomalib14 = ["anomalib @ git+https://github.com/open-edge-platform/anomalib.git@0cc8e6331a2a667fdb286b981d335393dc846383", "timm==1.0.22"]
+anomalib14-local-vlm = ["transformers>=4.45,<5", "accelerate", "sentencepiece"]
 dev = [
     "pytest",
+    "scikit-image",
+    "tifffile",
     "ruff",
     "pre-commit",
     "tomli>=2.0; python_version < '3.11'",
@@ -78,3 +91,8 @@ markers = [
     "slow: tests intentionally excluded from the fail-fast pull-request lane",
     "optional: tests that require an optional dependency group or release-excluded research tool",
 ]
+
+[tool.setuptools.package-data]
+"baoiad.deploy" = ["AuthorConvB1.cpp"]
+"baoiad.deploy.projection" = ["*.cc", "*.cpp", "*.hpp", "*.cu", "*.mm"]
+"baoiad.deploy.network_blocks" = ["*.cc", "*.cpp", "*.h", "*.cu", "*.mm"]

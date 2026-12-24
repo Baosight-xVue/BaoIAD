@@ -15,6 +15,25 @@ PaDiM models the distribution of patch-level features using multivariate Gaussia
 |--------|-------------|
 | [`padim_wrn50_256_mvtec_strict.py`](padim_wrn50_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`padim_wrn50_256_visa.py`](padim_wrn50_256_visa.py) | VisA |
+| [`padim_wrn50_224_mvtec_community.py`](padim_wrn50_224_mvtec_community.py) | Evaluate a fitted MVTec state with the Anomalib distance contraction |
+| [`padim_rn18_256_mvtec_anomalib.py`](padim_rn18_256_mvtec_anomalib.py) | Fit and score one MVTec category with Anomalib ResNet-18 at 256 px |
+
+The community configuration expects a checkpoint containing the WRN50 backbone,
+ordered channel indices, means and inverse covariances fitted with the 224 px
+center crop. Its distance calculation follows Anomalib revision
+`0cc8e6331a2a667fdb286b981d335393dc846383`. It preserves BaoIAD's Gaussian
+smoothing and image score. Pass the checkpoint to `tools/test.py` and set
+`test_dataloader.dataset.cls_names` to the checkpoint's category.
+
+The ResNet-18 configuration follows the same Anomalib revision from normal
+training images through raw score and anomaly map generation. It pins
+`resnet18.a1_in1k` and samples 100 feature channels using the runner's Torch
+seed. Pass one category via `train_dataloader.dataset.cls_names` to
+`tools/train.py`. For scoring, pass its fitted checkpoint to `tools/test.py`
+with the matching `test_dataloader.dataset.cls_names`. The test CLI uses
+BaoIAD's evaluator by default.
+
+
 
 <!-- BaoIAD repo-local evidence: start -->
 

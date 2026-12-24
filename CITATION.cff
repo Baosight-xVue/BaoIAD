@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this toolbox or benchmark in your research, please cite it as below."
-title: "BaoIAD: Towards Trustworthy and Reproducible Benchmarking for Industrial Anomaly Detection"
+title: "BaoIAD: Industrial Anomaly Detection Toolbox"
 type: software
 authors:
   - given-names: Chenjie
@@ -12,10 +12,5 @@ authors:
     family-names: Hu
   - given-names: Bing
     family-names: Hu
-repository-code: "https://github.com/Baosight-xVue/BaoIAD"
 license: Apache-2.0
-version: "1.1.0"
-identifiers:
-  - type: doi
-    value: "10.5281/zenodo.20067087"
-    description: "Zenodo concept DOI representing all versions of BaoIAD."
+version: "1.2.0"

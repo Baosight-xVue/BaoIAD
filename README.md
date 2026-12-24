@@ -1,183 +1,87 @@
-# BaoIAD
+# BaoIAD 1.2.0 · 工业异常检测工具箱
 
-<p align="center">
-  <img src="resources/baoiad-hero.png" width="900" alt="BaoIAD Industrial Anomaly Detection Benchmark">
-</p>
+BaoIAD 用同一套测试入口运行不同的工业异常检测方法。模型配置决定输入处理、模型状态和评分方式。第一次使用可以先在 CPU 上运行内置 GANomaly，再注册一个自己的检测器。两个例子都会生成所需的演示图像。
 
-<p align="center">
-  English | <a href="README_zh-CN.md">简体中文</a>
-</p>
+## 安装
 
-<p align="center">
-  <a href="https://baoiad.readthedocs.io/en/latest/"><img src="https://img.shields.io/badge/docs-latest-blue" alt="documentation"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="Apache 2.0 license"></a>
-  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10 or newer"></a>
-  <a href="https://pytorch.org/"><img src="https://img.shields.io/badge/pytorch-2.0%2B-orange" alt="PyTorch 2.0 or newer"></a>
-  <a href="docs/alignment/README.md"><img src="https://img.shields.io/badge/methods-37-purple" alt="37 methods"></a>
-</p>
-
-BaoIAD is an MMEngine-based industrial anomaly detection benchmark with 37 repository-local method integrations across 9 families.
-
-<p align="center">
-  <a href="docs/en/get_started.md">🛠️ Installation</a> |
-  <a href="#getting-started">🚀 Getting Started</a> |
-  <a href="docs/en/model_zoo.md">📚 Model Zoo</a> |
-  <a href="https://baoiad.readthedocs.io/en/latest/">📘 Documentation</a> |
-  <a href="#contributing">🤝 Contributing</a> |
-  <a href="#citation">📝 Citation</a>
-</p>
-
-## Capabilities
-
-BaoIAD provides config-driven training, testing, benchmarking, and repository-local implementation provenance and reproducibility notes for commonly used IAD methods.
-
-- **Config-driven methods**: each method has a dedicated `configs/<method>/README.md` with its configuration entry points and method-specific notes.
-- **Grouped model zoo**: methods are organized by modeling family so users can find related baselines quickly.
-- **Method-level records**: [`docs/alignment/`](docs/alignment/) preserves reference freezes, implementation checks, behavior probes, known gaps, and historical validation records where available.
-- **Unified benchmark tooling**: `tools/train.py`, `tools/test.py`, and `tools/benchmark.py` share the same config conventions.
-
-## Architecture
-
-<p align="center">
-  <img src="resources/architecture.png" width="900" alt="BaoIAD architecture overview">
-</p>
-
-## Method Families
-
-BaoIAD keeps 37 method integrations in 9 families. Method names link to config READMEs, and `evidence` links point to repository-local provenance and reproducibility records whose validation depth is defined by the method-status manifest. The same grouped overview is also available in the [Model Zoo](docs/en/model_zoo.md).
-
-| **Self-supervised synthesis** | **Reconstruction / ViT** | **Discriminative** |
-| --- | --- | --- |
-| [GLASS](configs/glass/README.md) (ECCV'2024; [evidence](docs/alignment/glass.md))<br>[DRAEM](configs/draem/README.md) (ICCV'2021; [evidence](docs/alignment/draem.md))<br>[DSR](configs/dsr/README.md) (ECCV'2022; [evidence](docs/alignment/dsr.md))<br>[CutPaste](configs/cutpaste/README.md) (CVPR'2021; [evidence](docs/alignment/cutpaste.md))<br>[NSA](configs/nsa/README.md) (ECCV'2022; [evidence](docs/alignment/nsa.md)) | [Dinomaly](configs/dinomaly/README.md) (CVPR'2025; [evidence](docs/alignment/dinomaly.md))<br>[ViTAD](configs/vitad/README.md) (AAAI'2024; [evidence](docs/alignment/vitad.md))<br>[MemSeg](configs/memseg/README.md) (EAAI'2023; [evidence](docs/alignment/memseg.md))<br>[UniAD](configs/uniad/README.md) (NeurIPS'2022; [evidence](docs/alignment/uniad.md))<br>[GANomaly](configs/ganomaly/README.md) (ACCV'2018; [evidence](docs/alignment/ganomaly.md)) | [SimpleNet](configs/simplenet/README.md) (CVPR'2023; [evidence](docs/alignment/simplenet.md))<br>[SuperSimpleNet](configs/supersimplenet/README.md) (ICPR'2024; [evidence](docs/alignment/supersimplenet.md))<br>[CFA](configs/cfa/README.md) (IEEE Access'2022; [evidence](docs/alignment/cfa.md)) |
-
-| **Knowledge distillation** | **Hybrid / unified** | **Normalizing flow** |
-| --- | --- | --- |
-| [RD++](configs/rdpp/README.md) (CVPR'2023; [evidence](docs/alignment/rdpp.md))<br>[AST](configs/ast/README.md) (WACV'2023; [evidence](docs/alignment/ast.md))<br>[RD](configs/rd/README.md) (CVPR'2022; [evidence](docs/alignment/rd.md))<br>[EfficientAD](configs/efficientad/README.md) (WACV'2024; [evidence](docs/alignment/efficientad.md))<br>[DeSTSeg](configs/destseg/README.md) (CVPR'2023; [evidence](docs/alignment/destseg.md)) | [UniNet](configs/uninet/README.md) (CVPR'2025; [evidence](docs/alignment/uninet.md)) | [U-Flow](configs/uflow/README.md) (JMIV'2024; [evidence](docs/alignment/uflow.md))<br>[CFlow](configs/cflow/README.md) (WACV'2022; [evidence](docs/alignment/cflow.md))<br>[DifferNet](configs/differnet/README.md) (WACV'2021; [evidence](docs/alignment/differnet.md))<br>[FastFlow](configs/fastflow/README.md) (arXiv'2021; [evidence](docs/alignment/fastflow.md))<br>[PyramidFlow](configs/pyramidflow/README.md) (CVPR'2023; [evidence](docs/alignment/pyramidflow.md)) |
-
-| **Feature-memory / density** | **Vision-language / foundation** | **Few-shot / registration** |
-| --- | --- | --- |
-| [PatchCore](configs/patchcore/README.md) (CVPR'2022; [evidence](docs/alignment/patchcore.md))<br>[PaDiM](configs/padim/README.md) (ICPR'2021; [evidence](docs/alignment/padim.md))<br>[DFM](configs/dfm/README.md) (ICPR'2021; [evidence](docs/alignment/dfm.md))<br>[DFKDE](configs/dfkde/README.md) (Anomalib / ICIP'2022; [evidence](docs/alignment/dfkde.md)) | [MuSc](configs/musc/README.md) (ICLR'2024; [evidence](docs/alignment/musc.md))<br>[AACLIP](configs/aaclip/README.md) (CVPR'2025; [evidence](docs/alignment/aaclip.md))<br>[AnoVL](configs/anovl/README.md) (arXiv'2023; [evidence](docs/alignment/anovl.md))<br>[AnomalyCLIP](configs/anomalyclip/README.md) (ICLR'2024; [evidence](docs/alignment/anomalyclip.md))<br>[WinCLIP](configs/winclip/README.md) (CVPR'2023; [evidence](docs/alignment/winclip.md))<br>[AdaCLIP](configs/adaclip/README.md) (ECCV'2024; [evidence](docs/alignment/adaclip.md))<br>[SAA+](configs/saaplus/README.md) (arXiv'2023; [evidence](docs/alignment/saaplus.md)) | [AnomalyDINO](configs/anomalydino/README.md) (WACV'2025; [evidence](docs/alignment/anomalydino.md))<br>[RegAD](configs/regad/README.md) (ECCV'2022; [evidence](docs/alignment/regad.md)) |
-
-## Dataset Configurations
-
-The table counts BaoIAD **object entries** exposed by each dataset adapter. An
-object entry is a benchmark object/category selectable through the adapter; a
-**defect type** is an anomaly label within an object and is not counted here;
-and a **base config** is the adapter-level configuration file, not one config
-per object. See the [Dataset Zoo](docs/en/dataset_zoo.md) for the dataset-specific
-taxonomy and preparation contract.
-
-| Dataset | BaoIAD object entries | Base config |
-|---------|----------------------:|-------------|
-| MVTec AD | 15 | `configs/_base_/datasets/mvtec_ad.py` |
-| VisA | 12 | `configs/_base_/datasets/visa.py` |
-| BTech | 3 | `configs/_base_/datasets/btech.py` |
-| MVTec 3D AD | 10 | `configs/_base_/datasets/mvtec_3d_ad.py` |
-| MVTec LOCO | 5 | `configs/_base_/datasets/mvtec_loco_ad.py` |
-| MPDD | 6 | `configs/_base_/datasets/mpdd.py` |
-| MVTec AD 2 | 8 | `configs/_base_/datasets/mvtec_ad2.py` |
-| Kolektor | 1 (adapter) | `configs/_base_/datasets/kolektor.py` |
-| VAD | 1 (adapter) | `configs/_base_/datasets/vad.py` |
-| RealIAD | 30 | `configs/_base_/datasets/realiad.py` |
-
-## Evaluation Metrics
-
-- **Image-level**: AUROC, F1-max, AP, ECE, FPR@95TPR
-- **Pixel-level**: AUROC, F1-max, AP, AUPRO, AUPIMO, ECE
-
-## Installation
-
-Please refer to [Installation](docs/en/get_started.md) for detailed instructions.
+在本仓库根目录运行。以下示例已在 Python 3.11 环境验证。首次安装需要联网，安装后两个例子均可离线运行。
 
 ```bash
-# Create environment
-conda create -n baoiad python=3.10 -y && conda activate baoiad
-
-# Install BaoIAD
-git clone https://github.com/Baosight-xVue/BaoIAD.git
-cd BaoIAD
-pip install -e .
-
-# Optional dependency groups
-pip install -e ".[flow]"    # Normalizing-flow methods
-pip install -e ".[vl]"      # Vision-language methods
-pip install -e ".[all]"     # Common optional method dependencies
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -c .github/constraints/ci-cpu.txt -e .
 ```
 
-Set up the data path:
+Linux 用户如需指定 CPU 版 PyTorch，可在最后一步之前执行 `python -m pip install -c .github/constraints/ci-cpu.txt --index-url https://download.pytorch.org/whl/cpu torch torchvision`。Windows PowerShell 可通过 `.\.venv\Scripts\Activate.ps1` 激活环境，自有算法的三条 Python 命令见下文。
+
+## 网络组件与精确导出
+
+部署目录列出 51 种方法的候选导出组件。论文评估其中 49 种，DFM 和 VLM-AD 不在本次评估范围内。
+
+- [PatchCore ONNX 精确一致模式](PATCHCORE_ONNX.md) 支持 Amazon WR50 编码器。默认使用标准模式，指定 `--onnx-mode exact` 可启用精确模式。Linux x86-64 CPU 环境下须先构建随包提供的 AuthorConvB1 算子。检索和评分保留在宿主端。
+- [网络组件导出](NETWORK_COMPONENTS.md) 包含计算图分块、加载和调用检查。六种格式的实际执行范围取决于方法和后端，PatchCore 的精确模式开关只适用于上述 ONNX 配置。
+- [逐图核验](DEPLOYMENT_CHECKS.md) 说明如何核对图像分数、异常图与组件调用记录。
+
+使用 X2Paddle 1.6.0 转换 PaddlePaddle 模型时，建议单独配置转换环境。该工具依赖 onnx.mapping，本次在 ONNX 1.17.0 下通过转换测试。可用 BAOIAD_PADDLE_CONVERTER_PYTHON 指定转换环境中 Python 的绝对路径。PatchCore ONNX 精确模式的构建环境见 PATCHCORE_ONNX.md。
+
+## 例 1 · 运行内置 GANomaly
 
 ```bash
-source tools/env.sh
-# Or: export BAOIAD_DATA_ROOT=/path/to/data
+python examples/run_existing/quick_demo.py --output-root work_dirs/ganomaly_demo
 ```
 
-## Getting Started
+脚本生成 4 张正常训练图、2 张测试图和缺陷掩膜，调用仓库内的 GANomaly 做两次 CPU 参数更新。随后标准测试入口重载刚生成的 checkpoint 并执行推理。脚本还导出 TorchScript 网络，在 CPU 上重新加载，沿用原生评分逻辑，对同两张图核对分数和异常图，最后把一个分数人为增加 0.1，检查验证器能否检出偏差。每次运行有独立的输出目录，终端会打印 checkpoint、部署制品和预测结果的位置。这个配置用于演示接口。[示例代码与运行说明](examples/run_existing/README.md)
+
+**用真实权重运行 SuperSimpleNet。** 以作者 ICPR 分支的 Carpet 类别为例，先准备 MVTec AD、该分支发布的 Carpet 权重，以及配置所用的 torchvision WRN-50-2 骨干权重缓存。ICPR 固定版源码为作者仓库提交 [`60d1e742`](https://github.com/blaz-r/SuperSimpleNet/tree/60d1e742c836bdd5cd24388ffb2250059faa2ec4)，该提交给出的作者权重归档是 [Google Drive 文件 `1pCfBxCGXdsN0LVuf4R0KIVE6oRXJwMJ5`](https://drive.google.com/file/d/1pCfBxCGXdsN0LVuf4R0KIVE6oRXJwMJ5/view?usp=sharing)。按作者说明解压后，Carpet 权重的路径为 `weights/0/mvtec/carpet/weights.pt`；BaoIAD 封存时对应成员为 `supersimplenet/assets/icpr/run0/mvtec/carpet/weights.pt`，SHA-256 应为 `d22c1516d7143f03756d1cb78dc3d9417e50ed9b5e7dda410ffa62bb3eaa5274`。
+
+设置路径后先核对哈希，再运行单类推理：
 
 ```bash
-# Train PatchCore on MVTec AD
-python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py --work-dir runs/patchcore
+export BAOIAD_DATA_ROOT=/path/to/datasets    # 包含 mvtec_ad/carpet/test
+export SSN_CARPET_WEIGHT=/path/to/weights/0/mvtec/carpet/weights.pt
+(
+set -e
+python - "$SSN_CARPET_WEIGHT" <<'PYTHON'
+import hashlib
+import sys
+from pathlib import Path
 
-# Train a single category
-python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
-    --work-dir runs/patchcore_bottle \
-    --cfg-options train_dataloader.dataset.cls_names="['bottle']" train_dataloader.dataset.multi_class=False
-
-# Test with a checkpoint
-python tools/test.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py runs/patchcore/best.pth
-
-# Benchmark multiple methods
-python tools/benchmark.py --data_root data/mvtec_ad --methods patchcore rd --categories all \
-    --output runs/benchmark_results.json
+digest = hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest()
+if digest != "d22c1516d7143f03756d1cb78dc3d9417e50ed9b5e7dda410ffa62bb3eaa5274":
+    raise SystemExit(f"Carpet 权重校验失败：SHA-256 {digest}")
+PYTHON
+python tools/test.py configs/supersimplenet/supersimplenet_256_mvtec_icpr_release.py \
+  --cpu --offline --work-dir work_dirs/ssn_icpr_carpet \
+  --cfg-options "model.release_checkpoint=$SSN_CARPET_WEIGHT"
+)
 ```
 
-## Visualization
+这份作者权重由 `SuperSimpleNetReleaseDetector` 读取。默认评估器 `AnomalyDetectionMetric` 使用 BaoIAD 通用 AU-PRO@0.30。上述 Carpet 例子覆盖 117 张测试图，封存预测的通用 AU-PRO 为 92.66%。按类别等权汇总全部 15 类、1,725 张图，通用 AU-PRO 为 90.63%，同一预测在历史作者协议下为 91.09%。复核作者协议时使用 `supersimplenet_256_mvtec_icpr_release_author.py`。JIMS 发布分支另有配置和权重。
 
-BaoIAD provides built-in visualization for anomaly detection results. Enable it during testing:
+## 例 2 · 添加自己的算法
 
 ```bash
-python tools/test.py <config> <checkpoint> \
-    --cfg-options default_hooks.visualization.enable=True
+python examples/custom_method/make_demo_data.py
+python tools/test.py examples/custom_method/demo_config.py --cpu --offline --work-dir work_dirs/custom_method_demo
+python examples/custom_method/verify_demo.py
 ```
 
-<div align="center">
-  <img src="resources/vis_examples/anomaly_detection_results.png" width="100%" alt="Anomaly detection visualization">
-</div>
+1. 在 [reference_color.py](examples/custom_method/reference_color.py) 中查看 `ReferenceColorDetector`。它用 `@MODELS.register_module()` 注册，以像素颜色到参考颜色的距离生成异常图，以图中最大距离生成图像分数。把这里的计算换成自己的前向过程即可沿用后续评估。
+2. 在 [demo_config.py](examples/custom_method/demo_config.py) 中用 `custom_imports` 指向模块，并把 `model.type` 设为注册名。模型为每张图返回一个 `ADDataSample`，包含 `pred_score` 和 `pred_anomaly_map`。
+3. 打开 `work_dirs/custom_method_demo/predictions/scores.json`。四条记录各自关联一张异常图和一张可视化图，可检查从输入到预测的对应关系。[完整扩展示例](examples/custom_method/README.md)
 
-## Documentation Map
+## 其他示例与核验
 
-- [English docs](docs/en/index.rst)
-- [Chinese docs](docs/zh_cn/index.rst)
-- [Model zoo](docs/en/model_zoo.md)
-- [Implementation provenance and reproducibility notes](docs/alignment/README.md)
+| 任务 | 命令 | 预期结果 |
+|---|---|---|
+| 训练与导出 | `python examples/run_existing/quick_demo.py` | GANomaly 两次更新，重载原生和 TorchScript 制品 |
+| 注册自有模型 | `bash examples/custom_method/run_demo.sh` | 写出并检查逐图结果 |
+| 同状态核验 | `python examples/uniad/verify_uniad_receipts.py` | 两个分支的记录通过，直接核对 Cable 样本的字节 |
+| 发现部署偏差 | `python examples/run_existing/deployment_regression.py` | 相同输入通过，人为扰动被拒绝 |
+| 单图误差定位 | `python examples/aa_clip/compare.py` | 重现修复前 202 个超差像素 |
 
-## Validation
+只运行来源可信且已核验的完整制品包。配置和注册模块可以执行 Python 代码，`--trusted-checkpoint` 仅控制权重反序列化。代码许可见 [LICENSE](LICENSE) 和 [第三方说明](NOTICE.anomalib14)，外部权重与数据沿用各自的许可条件。
 
-```bash
-python tools/check_method_inventory.py
-python tools/benchmark.py --methods all --help
-```
+`baoiad val` 区分 exact（同形状、类型和数值）、bitwise（另核对字节）和 within_tolerance。max_relative 仅对非零参考值计算，零参考差异另计。first_outside 为首个超差元素的零基坐标。graph_calls 计入成功返回的图调用，unexecuted_graphs 标记未调用的组件。解析结果时同时查看 execution_scope 和 native_remaining_components。整组评分意外中断后须重新加载模型。
 
-`python tools/benchmark.py --methods all` resolves the 37-method repository inventory used by the benchmark helper.
-
-## Contributing
-
-Contributions, issue reports, and reproducibility fixes are welcome. Please open an issue or pull request with a clear description of the change and the validation you ran.
-
-## Citation
-
-If you use this toolbox or benchmark in your research, please cite this GitHub repository. The DOI below is the verified Zenodo concept DOI for all BaoIAD versions. The version-specific DOI for v1.1.0 will be added after the release archive is published.
-
-```bibtex
-@software{xu2026baoiad,
-  title        = {BaoIAD: Towards Trustworthy and Reproducible Benchmarking for Industrial Anomaly Detection},
-  author       = {Chenjie Xu and Yang Zhang and Tianyun Hu and Bing Hu},
-  year         = {2026},
-  version      = {1.1.0},
-  doi          = {10.5281/zenodo.20067087},
-  url          = {https://github.com/Baosight-xVue/BaoIAD}
-}
-```
-
-## License
-
-BaoIAD-authored source code is released under the [Apache 2.0 license](LICENSE).
+真实数据、权重、索引和方法专用依赖需另行准备。请遵守相应的许可条款。

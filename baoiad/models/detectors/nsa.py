@@ -807,11 +807,11 @@ class NSADetector(BaseADModel):
                  use_logistic_labels=True,
                  source_sampling='previous',
                  median_filter_radius=5,
+                 author_probability_bce=False,
                  data_preprocessor=None, init_cfg=None, **kwargs):
         super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
-        # Official MVTec logistic variant uses sigmoid + BCELoss.
-        # We keep logits in the model and use BCEWithLogitsLoss for stability.
-        self.loss_fn = nn.BCEWithLogitsLoss()
+        self.author_probability_bce = author_probability_bce
+        self.loss_fn = nn.BCELoss() if author_probability_bce else nn.BCEWithLogitsLoss()
 
         self.backbone_name = self._resolve_backbone_name(backbone)
         self.use_reference_arch = (self.backbone_name == 'resnet18')
@@ -1281,8 +1281,9 @@ class NSADetector(BaseADModel):
             pred = self._forward_logits(loss_inputs, cls_name, mode='loss')
             target_labels = F.interpolate(target_masks, size=pred.shape[-2:],
                                            mode='bilinear', align_corners=False)
-            loss = self.loss_fn(pred, target_labels)
-            return {'loss': loss}
+            if self.author_probability_bce:
+                pred = torch.sigmoid(pred)
+            return {'loss': self.loss_fn(pred, target_labels)}
 
         elif mode == 'predict':
             score_map, img_scores = self._predict_score_map(inputs, cls_name)

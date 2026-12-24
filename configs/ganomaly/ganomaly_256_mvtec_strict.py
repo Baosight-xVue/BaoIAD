@@ -16,23 +16,21 @@ benchmark_preserve_checkpoint_hooks = True
 benchmark_result_selector = dict(mode='best', metric='image_auroc')
 
 data_root = 'data/mvtec_ad'
+# Use the author's explicit manual-seed branch for the reproducible MVTec adapter.
+randomness = dict(seed=42, deterministic=False)
 img_size = 256
 
 train_pipeline = [
     dict(type='LoadImage', backend='pil'),
     dict(type='LoadMask', backend='pil'),
-    dict(type='ResizeAD', size=img_size, keep_ratio=True, backend='pillow', official_pil=True),
-    dict(type='CenterCrop', size=img_size),
-    dict(type='NormalizeAD', mean=(127.5, 127.5, 127.5), std=(127.5, 127.5, 127.5)),
+    dict(type='GanomalyAuthorInput', image_size=img_size),
     dict(type='PackADInputs'),
 ]
 
 test_pipeline = [
     dict(type='LoadImage', backend='pil'),
     dict(type='LoadMask', backend='pil'),
-    dict(type='ResizeAD', size=img_size, keep_ratio=True, backend='pillow', official_pil=True),
-    dict(type='CenterCrop', size=img_size),
-    dict(type='NormalizeAD', mean=(127.5, 127.5, 127.5), std=(127.5, 127.5, 127.5)),
+    dict(type='GanomalyAuthorInput', image_size=img_size),
     dict(type='PackADInputs'),
 ]
 
@@ -45,6 +43,8 @@ model = dict(
     latent_vec_size=100,
     extra_layers=0,
     add_final_conv_layer=True,
+    input_padding=1,
+    author_batchnorm_eval=True,
     wadv=1,
     wcon=50,
     wenc=1,
@@ -53,9 +53,9 @@ model = dict(
 train_dataloader = dict(
     batch_size=64,
     num_workers=8,
-    persistent_workers=True,
+    persistent_workers=False,
     drop_last=True,
-    sampler=dict(type='DefaultSampler', shuffle=True),
+    sampler=dict(type='PersistentShuffleSampler', shuffle=True, round_up=False),
     dataset=dict(
         type='MVTecADDataset',
         data_root=data_root,
@@ -67,8 +67,8 @@ train_dataloader = dict(
 test_dataloader = dict(
     batch_size=64,
     num_workers=8,
-    persistent_workers=True,
-    sampler=dict(type='DefaultSampler', shuffle=True),
+    persistent_workers=False,
+    sampler=dict(type='PersistentShuffleSampler', shuffle=True, round_up=False),
     dataset=dict(
         type='MVTecADDataset',
         data_root=data_root,
@@ -82,7 +82,7 @@ val_dataloader = test_dataloader
 image_only_metric = dict(
     type='AnomalyDetectionMetric',
     metrics=['image_auroc', 'image_f1max', 'image_ap', 'image_fpr@95tpr'],
-    normalize_image_scores=True,
+    normalize_image_scores='torch_float32',
 )
 
 val_evaluator = dict(_delete_=True, metrics=[image_only_metric])
@@ -90,7 +90,7 @@ test_evaluator = dict(_delete_=True, metrics=[image_only_metric])
 
 default_hooks = dict(
     checkpoint=dict(
-        type='CheckpointHook',
+        type='GanomalyAuthorCheckpointHook',
         interval=1,
         max_keep_ckpts=3,
         save_last=True,
@@ -108,6 +108,12 @@ optim_wrapper = dict(
         optimizer=dict(type='Adam', lr=2e-4, betas=(0.5, 0.999), weight_decay=0),
     ),
 )
+
+custom_hooks = [
+    dict(type='MemoryBankHook'),
+    dict(type='GanomalyAuthorSeedHook'),
+    dict(type='GanomalyAuthorPreviewHook', interval=100),
+]
 
 param_scheduler = []
 

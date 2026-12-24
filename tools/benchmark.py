@@ -2,14 +2,14 @@
 """BaoIAD: Unified benchmark runner using mmengine Runner + configs.
 
 Usage:
-    # Run specific methods on all MVTec AD categories
-    python tools/benchmark.py --data_root data/mvtec_ad --categories all --methods patchcore rd
+    # Execute the configured reference recipes, including their declared validation behavior
+    python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --categories all --methods patchcore rd
 
     # Run all methods on GPU (set CUDA_VISIBLE_DEVICES externally for GPU selection)
-    CUDA_VISIBLE_DEVICES=2 python tools/benchmark.py --data_root data/mvtec_ad --categories all --methods all
+    CUDA_VISIBLE_DEVICES=2 python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --categories all --methods all
 
     # Override timeout for heavy methods
-    python tools/benchmark.py --data_root data/mvtec_ad --categories all --methods efficientad --timeout 7200
+    python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --categories all --methods efficientad --timeout 7200
 """
 import argparse
 from collections.abc import Mapping, Sequence
@@ -99,12 +99,14 @@ _METHOD_CONFIG_PRIORITY = {
         'destseg_rn18_256_mvtec_strict.py',
     ],
     'dfkde': [
+        'dfkde_256_mvtec_community.py',
         'dfkde_256_mvtec_strict.py',
     ],
     'dfm': [
         'dfm_256_mvtec_strict.py',
     ],
     'differnet': [
+        'differnet_author_alexnet_448_mvtec.py',
         'differnet_alexnet_256_mvtec_strict.py',
     ],
     'dinomaly': [
@@ -581,7 +583,7 @@ def _normalize_cfg_option_items(value):
 
 
 ALL_METRICS = [
-    'image_auroc', 'pixel_auroc',
+    'image_auroc', 'pixel_auroc', 'anomaly_pixel_auroc',
     'image_auroc_mean', 'image_auroc_max',
     'image_f1max', 'pixel_f1max',
     'image_ap', 'pixel_ap',
@@ -680,8 +682,7 @@ def parse_metrics(output, selector=None):
 
     By default returns the last validation snapshot. When the selector mode is
     ``best``, returns the snapshot with the maximum value of the requested
-    metric (for example official DifferNet reports the best image AUROC across
-    training, not the final epoch).
+    metric.
     """
     selector = selector or {}
     mode = selector.get('mode', 'last')
@@ -701,7 +702,10 @@ def parse_metrics(output, selector=None):
     if mode == 'best':
         eligible = [snapshot for snapshot in snapshots if metric_name in snapshot]
         if eligible:
-            return max(eligible, key=lambda snapshot: snapshot[metric_name])
+            tie_metric = selector.get('tie_break_metric')
+            return max(eligible, key=lambda snapshot: (
+                snapshot[metric_name], snapshot.get(tie_metric, float('-inf')),
+            ))
     if mode == 'best_per_metric':
         selected = dict(snapshots[-1])
         for per_metric in selector.get('metrics', []):
@@ -882,10 +886,23 @@ def _find_benchmark_checkpoint(work_dir, source='last'):
     raise FileNotFoundError(f'No checkpoint found under {work_dir}')
 
 
+def _read_pyramidflow_selection(work_dir):
+    path = os.path.join(work_dir, 'pyramidflow_selection.json')
+    with open(path, encoding='utf-8') as handle:
+        selected = json.load(handle)
+    for entry in selected.values():
+        if not os.path.isfile(entry['checkpoint']):
+            raise FileNotFoundError(f"Selected PyramidFlow checkpoint is missing: {entry['checkpoint']}")
+    pixel = selected.get('ad/pixel_auroc')
+    if pixel is None:
+        raise ValueError('PyramidFlow did not select a positive pixel AUROC.')
+    return {**pixel['metrics'], 'pyramidflow_selection': selected}
+
+
 def run_method(config_path, data_root, category, device, epochs,
                batch_size, work_dir, timeout, multi_class=False,
                extra_cfg_options=None, offline=False,
-               trusted_checkpoint=False):
+               trusted_checkpoint=False, protocol=None):
     """Run a method via tools/train.py using Runner."""
     timeout = benchmark_timeout(config_path, timeout)
 
@@ -917,6 +934,20 @@ def run_method(config_path, data_root, category, device, epochs,
     is_regad = 'regad' in config_name.lower()
     eval_only = is_eval_only_config(config_path)
     test_after_train = benchmark_test_after_train(config_path)
+    selector = benchmark_result_selector(config_path)
+    pyramidflow_author = selector.get('mode') == 'pyramidflow_author'
+    config = _load_config(config_path)
+
+    if not eval_only:
+        from tools.test_protocol_guard import enforce_training_protocol
+        if config is not None and extra_cfg_options:
+            from mmengine.config import DictAction
+            overrides = argparse.ArgumentParser(add_help=False)
+            overrides.add_argument('--cfg-options', nargs='+', action=DictAction)
+            config = copy.deepcopy(config)
+            config.merge_from_dict(overrides.parse_args(['--cfg-options', *extra_cfg_options]).cfg_options)
+        validation_key = 'test_dataloader' if is_regad else 'val_dataloader'
+        enforce_training_protocol(config, config_path, protocol, validation_loader_key=validation_key)
 
     # CutPaste configs wrap the train split in RepeatDataset, so cfg overrides
     # must target the inner dataset rather than the wrapper.
@@ -982,7 +1013,8 @@ def run_method(config_path, data_root, category, device, epochs,
     # Handle epoch override: skip for iter-based methods
     if epochs is not None and not is_iter_based(config_path) and not eval_only:
         cfg_options.append(f'train_cfg.max_epochs={epochs}')
-        cfg_options.append(f'train_cfg.val_interval={epochs}')
+        if not pyramidflow_author:
+            cfg_options.append(f'train_cfg.val_interval={epochs}')
         cfg_options.append('train_cfg.val_begin=1')
         if rescale_epoch_schedulers(config_path):
             cfg = _load_config(config_path)
@@ -1001,13 +1033,6 @@ def run_method(config_path, data_root, category, device, epochs,
                             for milestone in milestones
                         ]
                         cfg_options.append(f'param_scheduler.{idx}.milestones={scaled}')
-
-    # NSA-specific: category-specific epochs (hazelnut/metal_nut/screw need 560, others 320)
-    # This overrides the default 320 epochs in the config
-    if 'nsa' in config_path.lower() and epochs is None and not eval_only:
-        if category in ['hazelnut', 'metal_nut', 'screw']:
-            cfg_options.append('train_cfg.max_epochs=560')
-            cfg_options.append('param_scheduler.0.T_max=560')
 
     # Only override batch_size if explicitly provided
     if batch_size is not None:
@@ -1031,6 +1056,12 @@ def run_method(config_path, data_root, category, device, epochs,
         cfg_options.append('default_hooks.checkpoint.interval=1000000')
         cfg_options.append('default_hooks.checkpoint.save_last=False')
 
+    if config is not None:
+        disabled_loaders = tuple(
+            f'{name}.' for name in ('train_dataloader', 'val_dataloader') if config.get(name) is None
+        )
+        cfg_options = [option for option in cfg_options if not option.startswith(disabled_loaders)]
+
     if extra_cfg_options:
         cfg_options.extend(extra_cfg_options)
 
@@ -1046,6 +1077,8 @@ def run_method(config_path, data_root, category, device, epochs,
         cmd = [python, train_script, config_path,
                '--work-dir', work_dir,
                '--cfg-options'] + cfg_options
+        if protocol == 'author-reference' and os.path.basename(train_script) in ('train.py', 'train_ast.py', 'train_regad_strict.py', 'train_vitad_exact_order.py'):
+            cmd[3:3] = ['--protocol', 'author-reference']
         if resume_existing_benchmark(config_path):
             cmd.insert(3, '--resume')
 
@@ -1094,10 +1127,13 @@ def run_method(config_path, data_root, category, device, epochs,
         output = stdout + stderr
 
         if process.returncode != 0:
-            metrics = parse_metrics(output, selector=benchmark_result_selector(config_path))
+            metrics = {} if pyramidflow_author else parse_metrics(output, selector=selector)
             if metrics:
                 return metrics, output[-200:]
             return {}, f"exit code {process.returncode}\n{output[-500:]}"
+
+        if pyramidflow_author:
+            return _read_pyramidflow_selection(work_dir), output[-200:]
 
         if test_after_train and not eval_only:
             checkpoint_path = _find_benchmark_checkpoint(
@@ -1157,8 +1193,15 @@ def run_method(config_path, data_root, category, device, epochs,
         return {}, str(e)
 
 
+def _format_report_metric(metrics, key):
+    value = metrics.get(key)
+    return 'NA' if value is None else f'{value:.4f}'
+
+
 def main():
     parser = argparse.ArgumentParser(description='BaoIAD Benchmark Runner')
+    parser.add_argument('--protocol', choices=('author-reference', 'independent-fixed-last'),
+                        help='Reproduce the selected recipe or train the supported independent RD baseline.')
     parser.add_argument('--data_root', required=True, help='Dataset root directory')
     parser.add_argument('--categories', nargs='+', default=['bottle'],
                         help='Categories to test (or "all")')
@@ -1195,6 +1238,25 @@ def main():
     )
     args = parser.parse_args()
     _emit_trusted_checkpoint_banner(args.trusted_checkpoint)
+
+    if args.protocol == 'independent-fixed-last':
+        if args.methods not in (None, ['rd']) or (args.methods is None and not args.config):
+            parser.error('Use --methods rd or specify its strict config for independent-fixed-last.')
+        if args.cfg_options or args.epochs is not None or args.batch_size is not None or args.trusted_checkpoint:
+            parser.error('Independent training takes its recipe from the frozen config.')
+        if args.device not in ('cpu', 'cuda') or args.timeout != 3600 or args.output != 'results/benchmark.json':
+            parser.error('This training-only protocol writes checkpoint receipts under --work-dir-root; use --device cpu or cuda.')
+        if args.device == 'cpu':
+            os.environ['CUDA_VISIBLE_DEVICES'] = ''
+        from baoiad.independent_training import train_fixed_last
+        config = args.config or os.path.join(ROOT, 'configs/rd/rd_wrn50_256_mvtec_strict.py')
+        categories = ALL_CATEGORIES if args.categories == ['all'] else args.categories
+        if len(set(categories)) != len(categories) or any(c not in ALL_CATEGORIES for c in categories):
+            parser.error('Expected distinct MVTec AD categories or all.')
+        for category in categories:
+            work = os.path.join(args.work_dir_root, 'rd', category)
+            train_fixed_last(config, args.data_root, [category], work, offline=args.offline)
+        return
 
     requested_all_categories = 'all' in args.categories
     if requested_all_categories:
@@ -1300,18 +1362,20 @@ def main():
             metrics, info = run_method(
                 config_path, args.data_root, cat, args.device,
                 args.epochs, args.batch_size, work_dir, args.timeout, is_multi_class,
-                args.cfg_options, args.offline, args.trusted_checkpoint,
+                args.cfg_options, args.offline, args.trusted_checkpoint, args.protocol,
             )
             elapsed = time.time() - t0
 
             if metrics:
                 cat_result = dict(metrics)  # store all parsed metrics
                 cat_result['time'] = round(elapsed, 1)
+                if args.protocol:
+                    cat_result['protocol'] = args.protocol
                 results[method][cat] = cat_result
-                ia = metrics.get('image_auroc', 0)
-                pa = metrics.get('pixel_auroc', 0)
-                f1 = metrics.get('image_f1max', 0)
-                print(f"img={ia:.4f} pxl={pa:.4f} f1={f1:.4f} ({elapsed:.0f}s)")
+                ia = _format_report_metric(metrics, 'image_auroc')
+                pa = _format_report_metric(metrics, 'pixel_auroc')
+                f1 = _format_report_metric(metrics, 'image_f1max')
+                print(f"img={ia} pxl={pa} f1={f1} ({elapsed:.0f}s)")
             else:
                 results[method][cat] = {'image_auroc': None, 'error': info[:500]}
                 print(f"FAILED ({info[:120]})")
@@ -1335,7 +1399,7 @@ def main():
                 for category in selected_categories
                 if category in results[method]
             ]
-            for key in ALL_METRICS:
+            for key in (*ALL_METRICS, 'pyramidflow_pro'):
                 vals = [
                     result.get(key) for result in selected_results
                     if result.get(key) is not None and not isinstance(result.get(key), str)
@@ -1359,25 +1423,25 @@ def main():
                 if all_avg_metrics.get('num_categories', 0) > 0:
                     all_avg_metrics['summary_categories'] = list(method_categories)
                     results[method]['_average_all'] = all_avg_metrics
-            ia = avg_metrics.get('image_auroc', 0)
-            pa = avg_metrics.get('pixel_auroc', 0)
-            f1 = avg_metrics.get('image_f1max', 0)
-            ap = avg_metrics.get('aupro', 0)
+            ia = _format_report_metric(avg_metrics, 'image_auroc')
+            pa = _format_report_metric(avg_metrics, 'pixel_auroc')
+            f1 = _format_report_metric(avg_metrics, 'image_f1max')
+            ap = _format_report_metric(avg_metrics, 'aupro')
             total_cats = len(method_categories)
             if summary_categories and list(summary_categories) != list(method_categories):
-                print(f"  >> {method} official average: img={ia:.4f} pxl={pa:.4f} "
-                      f"f1={f1:.4f} aupro={ap:.4f} ({num_cats}/{total_cats} runs, summary subset)")
+                print(f"  >> {method} official average: img={ia} pxl={pa} "
+                      f"f1={f1} aupro={ap} ({num_cats}/{total_cats} runs, summary subset)")
                 all_avg = results[method].get('_average_all', {})
                 all_num = all_avg.get('num_categories', 0)
                 if all_num > 0:
                     print(f"  >> {method} all-run average archived separately: "
-                          f"img={all_avg.get('image_auroc', 0):.4f} "
-                          f"pxl={all_avg.get('pixel_auroc', 0):.4f} "
-                          f"f1={all_avg.get('image_f1max', 0):.4f} "
-                          f"aupro={all_avg.get('aupro', 0):.4f} ({all_num}/{total_cats} runs)")
+                          f"img={_format_report_metric(all_avg, 'image_auroc')} "
+                          f"pxl={_format_report_metric(all_avg, 'pixel_auroc')} "
+                          f"f1={_format_report_metric(all_avg, 'image_f1max')} "
+                          f"aupro={_format_report_metric(all_avg, 'aupro')} ({all_num}/{total_cats} runs)")
             else:
-                print(f"  >> {method} average: img={ia:.4f} pxl={pa:.4f} "
-                      f"f1={f1:.4f} aupro={ap:.4f} ({num_cats}/{total_cats} runs)")
+                print(f"  >> {method} average: img={ia} pxl={pa} "
+                      f"f1={f1} aupro={ap} ({num_cats}/{total_cats} runs)")
             save_results()
 
     # Summary table
@@ -1390,14 +1454,14 @@ def main():
         avg = results[method].get('_average', {})
         nc = avg.get('num_categories', 0)
         if nc > 0:
-            ia = avg.get('image_auroc', 0)
-            pa = avg.get('pixel_auroc', 0)
-            f1 = avg.get('image_f1max', 0)
-            ap = avg.get('image_ap', 0)
-            aupro = avg.get('aupro', 0)
-            fpr = avg.get('image_fpr@95tpr', 0)
-            print(f"{method:<15} {ia:>10.4f} {pa:>10.4f} {f1:>10.4f} "
-                  f"{ap:>10.4f} {aupro:>10.4f} {fpr:>10.4f} {nc:>5}")
+            ia = _format_report_metric(avg, 'image_auroc')
+            pa = _format_report_metric(avg, 'pixel_auroc')
+            f1 = _format_report_metric(avg, 'image_f1max')
+            ap = _format_report_metric(avg, 'image_ap')
+            aupro = _format_report_metric(avg, 'aupro')
+            fpr = _format_report_metric(avg, 'image_fpr@95tpr')
+            print(f"{method:<15} {ia:>10} {pa:>10} {f1:>10} "
+                  f"{ap:>10} {aupro:>10} {fpr:>10} {nc:>5}")
         else:
             print(f"{method:<15} {'FAIL':>10} {'FAIL':>10} {'FAIL':>10} "
                   f"{'FAIL':>10} {'FAIL':>10} {'FAIL':>10} {0:>5}")

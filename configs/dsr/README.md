@@ -16,6 +16,25 @@ DSR uses a dual subspace re-projection network that projects features onto norma
 | [`dsr_256_mvtec_strict.py`](dsr_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`dsr_256_visa.py`](dsr_256_visa.py) | VisA |
 
+The [author-release config](dsr_author_release_mvtec.py) evaluates the original
+six released components. It uses OpenCV BGR input, the coarse 21×21 pooled
+image score, and the center 224×224 crop of the refined map. Use author source
+revision `672bfb81434fd2a6c5ef00db858cef8834c54f28` on `PYTHONPATH` and extract
+the original checkpoint archive before conversion. For example, from the
+BaoIAD checkout:
+
+```sh
+export PYTHONPATH="/path/to/DSR_anomaly_detection:$PWD:${PYTHONPATH}"
+python tools/convert_dsr_author_release.py /path/to/checkpoints bottle bottle-release.pth
+python tools/test.py configs/dsr/dsr_author_release_mvtec.py bottle-release.pth \
+  --cfg-options test_dataloader.dataset.data_root=/path/to/mvtec_ad
+```
+
+Use matching category weights and `test_dataloader.dataset.cls_names` when
+evaluating a different category. On CUDA this config uses deterministic cuDNN
+with convolution TF32 enabled and requires matmul TF32 to be disabled.
+
+
 <!-- BaoIAD repo-local evidence: start -->
 
 ### MVTec AD result summary

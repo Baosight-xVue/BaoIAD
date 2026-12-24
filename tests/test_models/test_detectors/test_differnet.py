@@ -1,12 +1,21 @@
 """Tests for DifferNetDetector."""
 
 import math
+from pathlib import Path
 
+import numpy as np
+import pytest
 import torch
+import torch.nn.functional as F
+from mmcv.transforms import Compose
+from mmengine import Config
+from PIL import Image
+from torchvision.transforms import RandomRotation
+from torchvision.transforms.functional import normalize, resize, rotate, to_tensor
 
 import baoiad  # noqa: F401
-from baoiad.models.detectors.differnet import SubnetFC
-from baoiad.registry import MODELS
+from baoiad.models.detectors.differnet import PermuteLayer, SubnetFC
+from baoiad.registry import MODELS, TRANSFORMS
 from baoiad.structures import ADDataSample
 
 
@@ -46,6 +55,78 @@ def test_forward_tensor_returns_expected_feature_shape():
 
     assert tuple(features.shape) == (2, 768)
     assert torch.isfinite(features).all()
+
+
+def test_strict_pipeline_passes_author_views_to_test_step(tmp_path):
+    root = Path(__file__).resolve().parents[3]
+    config = Config.fromfile(root / 'configs/differnet/differnet_alexnet_256_mvtec_strict.py')
+    image = Image.fromarray(np.arange(140 * 150 * 3, dtype=np.int32).reshape(140, 150, 3).astype(np.uint8))
+    path = tmp_path / 'input.png'
+    image.save(path)
+    model = _build_model(data_preprocessor=config.model.data_preprocessor).eval()
+    for loader, fixed in ((config.test_dataloader, True), (config.train_dataloader, False),
+                          (config.val_dataloader, False)):
+        specs = [dict(spec) for spec in loader.dataset.pipeline]
+        specs[2]['size'] = 128
+        specs[3]['num_views'] = 2
+        pipeline = Compose([TRANSFORMS.build(spec) for spec in specs])
+        torch.manual_seed(42)
+        packed = pipeline(dict(img_path=str(path), cls_name='bottle', gt_label=0))
+        torch.manual_seed(42)
+        angles = [0, 180] if fixed else [RandomRotation.get_params([-180., 180.]) for _ in range(2)]
+        expected = torch.stack([
+            normalize(to_tensor(rotate(resize(image, [128, 128]), angle)),
+                      (0.485, 0.456, 0.406), (0.229, 0.224, 0.225))
+            for angle in angles
+        ])
+        torch.testing.assert_close(packed['inputs'], expected, rtol=0, atol=0)
+        with torch.no_grad():
+            result, = model.test_step(dict(inputs=[packed['inputs']], data_samples=[packed['data_samples']]))
+            latent, _ = model.flow(model.extract_features(expected))
+        assert result.pred_score == latent.square().mean().item()
+
+
+def test_strict_training_protocol_reports_last_observation_and_saves_last_checkpoint():
+    root = Path(__file__).resolve().parents[3] / 'configs/differnet'
+    strict = Config.fromfile(root / 'differnet_alexnet_256_mvtec_strict.py')
+    assert strict.train_cfg.max_epochs == 192
+    assert strict.train_cfg.val_interval == 8
+    assert strict.benchmark_result_selector == dict(mode='last')
+    assert strict.benchmark_preserve_checkpoint_hooks
+    assert strict.default_hooks.checkpoint.interval == -1
+    assert strict.default_hooks.checkpoint.save_last
+    assert strict.default_hooks.checkpoint.get('save_best') is None
+
+    author = Config.fromfile(root / 'differnet_author_alexnet_448_mvtec.py')
+    assert author.model.author_flow_order
+    for phase in (author.train_dataloader, author.val_dataloader):
+        assert phase.num_workers == 0
+        assert not phase.persistent_workers
+        assert phase.pin_memory
+        assert not phase.drop_last
+        assert phase.sampler.type == 'PersistentShuffleSampler'
+    assert author.test_dataloader.dataset.pipeline[3].fixed
+    assert author.val_evaluator.metrics == [dict(type='AnomalyDetectionMetric', metrics=['image_auroc'])]
+    assert author.test_evaluator == author.val_evaluator
+    assert strict.train_dataloader.sampler.type == 'DefaultSampler'
+
+    visa = Config.fromfile(root / 'differnet_alexnet_256_visa.py')
+    assert visa.train_cfg.val_interval == 24
+    assert visa.benchmark_result_selector == dict(mode='best', metric='image_auroc')
+    assert not visa.benchmark_preserve_checkpoint_hooks
+
+
+def test_author_feature_pyramid_preserves_first_view_and_uses_nearest():
+    model = _build_model(author_feature_pyramid=True).eval()
+    inputs = torch.linspace(0, 1, 3 * 112 * 112).reshape(1, 3, 112, 112)
+    views = [inputs, F.interpolate(inputs, size=96), F.interpolate(inputs, size=64)]
+    with torch.no_grad():
+        expected = torch.cat([model.backbone_features(view).mean(dim=(2, 3)) for view in views], dim=1)
+        actual = model(inputs, mode='tensor')
+        model.author_feature_pyramid = False
+        previous = model(inputs, mode='tensor')
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+    assert not torch.equal(previous, expected)
 
 
 def test_forward_loss_returns_finite_scalar():
@@ -249,3 +330,16 @@ def test_predict_can_use_fixed_test_rotations(monkeypatch):
 
     assert len(results) == 2
     assert recorded_angles == [0.0, 90.0, 180.0, 270.0]
+
+
+def test_author_permutation_matches_random_state_and_rejects_legacy_weights():
+    expected = torch.from_numpy(np.random.RandomState(3).permutation(768))
+    legacy = PermuteLayer([(768,)], seed=3)
+    author = PermuteLayer([(768,)], seed=3, author_order=True)
+
+    assert torch.equal(author.perm, expected)
+    assert torch.equal(author.perm[author.perm_inv], torch.arange(768))
+    assert not torch.equal(legacy.perm, author.perm)
+    author.load_state_dict(author.state_dict(), strict=True)
+    with pytest.raises(RuntimeError, match='does not match the DifferNet author order'):
+        author.load_state_dict(legacy.state_dict(), strict=False)

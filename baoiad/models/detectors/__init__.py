@@ -42,6 +42,7 @@ from baoiad.models.detectors.dfkde import DFKDEDetector  # noqa: E402,F401
 from baoiad.models.detectors.dfm import DFMDetector  # noqa: E402,F401
 from baoiad.models.detectors.differnet import DifferNetDetector  # noqa: E402,F401
 from baoiad.models.detectors.dinomaly import DinomalyDetector  # noqa: E402,F401
+from baoiad.models.detectors.dinomaly_author_release import DinomalyAuthorReleaseDetector  # noqa: E402,F401
 from baoiad.models.detectors.draem import DRAEMDetector  # noqa: E402,F401
 from baoiad.models.detectors.dsr import DSRDetector  # noqa: E402,F401
 from baoiad.models.detectors.efficientad import EfficientADDetector  # noqa: E402,F401
@@ -65,6 +66,7 @@ from baoiad.models.detectors.musc import MuScDetector  # noqa: E402,F401
 from baoiad.models.detectors.nsa import NSADetector  # noqa: E402,F401
 from baoiad.models.detectors.padim import PaDiMDetector  # noqa: E402,F401
 from baoiad.models.detectors.patchcore import PatchCore  # noqa: E402,F401
+from baoiad.models.detectors.patchcore_release import PatchCoreReleaseDetector  # noqa: E402,F401
 from baoiad.models.detectors.pyramidflow import PyramidFlowDetector  # noqa: E402,F401
 from baoiad.models.detectors.rdpp import RDPPDetector  # noqa: E402,F401
 from baoiad.models.detectors.regad import RegADDetector  # noqa: E402,F401
@@ -72,6 +74,7 @@ from baoiad.models.detectors.reverse_distillation import (  # noqa: E402,F401
     ReverseDistillation,
 )
 from baoiad.models.detectors.saa import SAADetector  # noqa: E402,F401
+from baoiad.models.detectors.stfpm_author_release import STFPMAuthorReleaseDetector  # noqa: E402,F401
 from baoiad.models.detectors.simplenet import SimpleNetDetector  # noqa: E402,F401
 from baoiad.models.detectors.supersimplenet import (  # noqa: E402,F401
     SuperSimpleNetDetector,

@@ -5,9 +5,22 @@
 - **Paper**: [publication](https://arxiv.org/abs/2303.02595)
 - **Implementation source**: [upstream repository](https://github.com/gasharper/PyramidFlow); revision not pinned in the method-status manifest
 - **Category**: Normalizing Flow
-- **Backbone**: WRN-50-2
+- **Encoder**: ResNet-18 stem or a semi-invertible 1×1 convolution (FNF)
 
-PyramidFlow performs anomaly detection using pyramid normalizing flows that model multi-scale feature distributions. The pyramid architecture captures feature distributions at multiple resolutions simultaneously, enabling high-resolution defect localization that single-scale flows cannot achieve. During training, the pyramid flow learns to map multi-scale normal features to a standard normal distribution. At inference, the negative log-likelihood at each scale and position provides the anomaly map, with high-resolution localization from the finest pyramid level.
+PyramidFlow learns with a Fourier loss on differences between pairs of normal
+images. At inference it compares the query's latent pyramid with a template
+averaged over normal training images and combines the differences into a heatmap.
+
+The ResNet-18 strict MVTec config uses the recovered author's category-dependent
+pyramid depth and volume normalization through the benchmark entry point. Direct
+config use defaults to the bottle category. Both strict MVTec configurations
+use 15 epochs at a fixed learning rate of 0.0002. The author procedure scores
+MVTec AD Test after each epoch, so the training and benchmark commands require
+the explicit `--protocol author-reference` flag with the supplied data split.
+They save separate pixel AUROC and full-range PRO winners. PRO is recorded as
+`pyramidflow_pro`, and the benchmark uses the complete pixel-selected row.
+The run directory records both selections in `pyramidflow_selection.json`.
+The result tables below describe the earlier BaoIAD runs.
 
 ### Configs
 

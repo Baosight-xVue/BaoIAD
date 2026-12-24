@@ -3,8 +3,10 @@
 from pathlib import Path
 from unittest import TestCase
 
+import numpy as np
 import torch
 from mmengine import Config
+from scipy.ndimage import gaussian_filter
 
 import baoiad  # noqa: F401
 from baoiad.models.detectors.reverse_distillation import ReverseDistillation
@@ -155,3 +157,20 @@ def test_rd_strict_config_matches_official_reference_settings():
     assert cfg.train_cfg.max_epochs == 200
     assert cfg.train_cfg.val_begin == 10
     assert cfg.train_cfg.val_interval == 10
+
+
+def test_rd_author_config_selects_width128_and_float64_without_changing_legacy():
+    config_dir = ROOT / 'configs' / 'rd'
+    official = Config.fromfile(config_dir / 'rd_author_wrn50_256_mvtec.py')
+    legacy = Config.fromfile(config_dir / 'rd_wrn50_256_mvtec_strict.py')
+    assert official.model.ocbe_width_per_group == 128
+    assert official.model.reference_score_precision == 'float64'
+    assert official.model.backbone.pretrained is False
+    assert official.test_dataloader.dataset.pipeline[0].type == 'RD4ADInput'
+    assert 'ocbe_width_per_group' not in legacy.model
+
+    teacher = [torch.tensor([[[[1.0]], [[1.0]]]])]
+    student = [torch.tensor([[[[1.0]], [[-1.0]]]])]
+    result = ReverseDistillation._compute_reference_score_map(teacher, student, (3, 3))
+    expected = torch.from_numpy(gaussian_filter(np.ones((3, 3), dtype=np.float64), sigma=4))[None]
+    torch.testing.assert_close(result, expected, rtol=0, atol=0)

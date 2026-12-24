@@ -23,6 +23,8 @@ class FeatureExtractor(BaseModule):
         out_indices (tuple[int]): 1-indexed layer indices to return features from.
             1 → layer1, 2 → layer2, 3 → layer3, 4 → layer4. Default ``(1, 2, 3)``.
         frozen (bool): Freeze all parameters. Default True.
+        include_classifier (bool): Initialize the classification layer before
+            extracting stages. Set False for references built without that layer.
 
     Example::
 
@@ -34,11 +36,12 @@ class FeatureExtractor(BaseModule):
     """
 
     def __init__(self, backbone_name='wide_resnet50_2', pretrained=True,
-                 out_indices=(1, 2, 3), frozen=True, init_cfg=None):
+                 out_indices=(1, 2, 3), frozen=True, init_cfg=None, *, include_classifier=True):
         super().__init__(init_cfg=init_cfg)
         from baoiad.models.backbone_utils import build_backbone, get_channel_dims
 
-        net = build_backbone(backbone_name, pretrained=pretrained)
+        net = build_backbone(backbone_name, pretrained=pretrained,
+                             include_classifier=include_classifier)
         self.stem = nn.Sequential(net.conv1, net.bn1, net.relu, net.maxpool)
         self.layers = nn.ModuleList([net.layer1, net.layer2, net.layer3, net.layer4])
         self.out_indices = tuple(out_indices)

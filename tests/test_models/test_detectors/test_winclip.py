@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest import TestCase
 
+import pytest
 import torch
 import torch.nn as nn
 
@@ -114,6 +115,22 @@ class TestWinClipDetector(TestCase):
         self.assertEqual(model.clip.visual.grid_size, (16, 16))
         self.assertEqual(model.clip.visual.positional_embedding.shape[0], 257)
         self.assertEqual(tuple(model._masks[0].shape), (4, 225))
+
+    def test_community_240_preserves_position_table_and_clip_inputs(self):
+        model = self._build_model(community_240=True)
+        self.assertEqual(model.grid_size, (15, 15))
+        self.assertEqual(model.clip.visual.positional_embedding.shape[0], 226)
+        inputs = torch.randn(1, 3, 240, 240)
+        model._encode_image(inputs)
+        torch.testing.assert_close(model.clip.last_image_input, inputs, rtol=0, atol=0)
+        with pytest.raises(ValueError, match='240'):
+            model._encode_image(torch.randn(1, 3, 256, 256))
+
+    def test_community_two_shot_requires_a_support_bank(self):
+        model = self._build_model(community_240=True, k_shot=2)
+        inputs = torch.randn(1, 3, 240, 240)
+        with pytest.raises(RuntimeError, match='normal support'):
+            model(inputs, mode='predict')
 
     def test_apply_transform_false_renormalizes_imagenet_inputs_for_clip(self):
         model = self._build_model()

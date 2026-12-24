@@ -13,26 +13,39 @@
 _base_ = ['../_base_/default_runtime.py']
 
 data_root = 'data/mvtec_ad'
+# Seed encoded in the published object and texture logistic settings.
+randomness = dict(seed=923874273)
+
+# Pinned train_mvtec.py EPOCHS for the logistic MVTec variant.
+training_epochs_by_category = dict(
+    bottle=320, cable=320, capsule=320, carpet=320, grid=320,
+    hazelnut=560, leather=320, metal_nut=560, pill=320, screw=560,
+    tile=320, toothbrush=320, transistor=320, wood=320, zipper=320,
+)
 
 train_pipeline = [
     dict(type='PackADInputs'),
 ]
 
-# Test transforms using category-aware NSATestTransform
-# Objects: 224x224, Textures: 256x256
+# The detector crops objects and pads their probabilities back to 256.
 test_pipeline = [
-    dict(type='LoadImage'),
-    dict(type='LoadMask'),
-    dict(type='ResizeAD', size=256),  # Initial resize
-    dict(type='NSATestTransform'),    # Category-aware test transform
-    dict(type='ScaleNormalizeAD'),
+    dict(type='LoadImage', backend='pil'),
+    dict(type='LoadMask', backend='pil', to_binary=False),
+    dict(type='ResizeAD', size=256, backend='pillow', official_pil=True, pil_interpolation='lanczos'),
+    dict(type='NormalizeAD', mean=(0., 0., 0.), std=(255., 255., 255.)),
     dict(type='PackADInputs'),
 ]
 
-train_dataloader = dict(batch_size=64, num_workers=8, persistent_workers=True,
-    sampler=dict(type='DefaultSampler', shuffle=True),
+# Keep fresh author-style workers at every iterator, including after epoch boundaries.
+benchmark_keep_dataloader_workers = True
+benchmark_test_after_train = True
+benchmark_result_selector = dict(mode='last')
+train_dataloader = dict(batch_size=64, num_workers=8, persistent_workers=False,
+    sampler=dict(type='PersistentShuffleSampler', shuffle=True, round_up=False),
+    worker_init_fn=dict(type='nsa_author_worker_init'),
     dataset=dict(
         type='NSATrainDataset',
+        author_source_init=True,
         data_root=data_root,
         cls_names=['bottle'],
         anomaly_ratio=1.0,
@@ -43,9 +56,9 @@ test_dataloader = dict(batch_size=32, num_workers=4, persistent_workers=True,
     sampler=dict(type='DefaultSampler', shuffle=False),
     dataset=dict(type='MVTecADDataset', data_root=data_root, split='test',
                  cls_names=['bottle'], pipeline=test_pipeline))
-val_dataloader = test_dataloader
-test_evaluator = dict(type='AnomalyDetectionMetric')
-val_evaluator = test_evaluator
+val_dataloader = None
+test_evaluator = dict(metrics=[dict(type='AnomalyDetectionMetric', nsa_release_pro=True)])
+val_evaluator = None
 
 model = dict(
     type='NSADetector',
@@ -58,6 +71,7 @@ model = dict(
     # Official MVTec reference uses logistic-intensity labels.
     use_logistic_labels=True,
     median_filter_radius=5,
+    author_probability_bce=True,
 )
 
 # Original paper: Adam, cosine annealing 1e-3 → 1e-6 over 320 epochs
@@ -68,7 +82,10 @@ optim_wrapper = dict(
 param_scheduler = [
     dict(type='CosineAnnealingLR', T_max=320, eta_min=1e-6, by_epoch=True),
 ]
-train_cfg = dict(by_epoch=True, max_epochs=320, val_interval=50)
-val_cfg = dict()
+# The original training run uses only Train, then writes the terminal state.
+custom_hooks = [dict(type='NSAAuthorPreviewHook', interval=80)]
+default_hooks = dict(checkpoint=dict(interval=-1, save_last=True))
+train_cfg = dict(by_epoch=True, max_epochs=320)
+val_cfg = None
 test_cfg = dict(type='ADTestLoop')
 

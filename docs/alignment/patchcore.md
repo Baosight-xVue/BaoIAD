@@ -23,6 +23,14 @@ This public summary is derived from the [method status inventory](method_status.
 
 Repository-local implementation audited against an unpinned local ADer snapshot, with approximate coreset and MMEngine adapters.
 
+### Released WR50/224 evaluation
+
+The November 2026 audit uses Amazon's published WR50/224 single-model checkpoint with a 10% coreset. The registered historical Bao head produced 1,536-dimensional features in the carpet check. The released index expects 1,024 dimensions. Per-image comparisons with that index use a separately registered release adapter. [Author release recipe](https://github.com/amazon-science/patchcore-inspection/blob/fcaa92f124fb1ad74a7acf56726decd4b27cbcad/README.md)
+
+The native evaluator min–max normalizes image scores over the full category Test cohort and pixel values over all category Test maps, separately. The output comparison checks the raw scores and maps as well as those normalized arrays. The evaluator writes image AUROC, pixel AUROC across all images and pixel AUROC across anomalous images. [Native evaluation entry](https://github.com/amazon-science/patchcore-inspection/blob/fcaa92f124fb1ad74a7acf56726decd4b27cbcad/bin/load_and_evaluate_patchcore.py)
+
+The author's pixel metric utility also chooses the Test precision–recall threshold that maximizes F1 for its diagnostic false-positive and false-negative rates. The per-sample comparison uses continuous scores and maps. Checkpoint, inference settings and comparison fields were fixed before evaluation. [Author metric implementation](https://github.com/amazon-science/patchcore-inspection/blob/fcaa92f124fb1ad74a7acf56726decd4b27cbcad/src/patchcore/metrics.py)
+
 ## Limitations
 
 - The implementation reference has no recorded public revision in the alignment page.

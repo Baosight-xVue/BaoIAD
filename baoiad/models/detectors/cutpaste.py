@@ -214,6 +214,7 @@ class CutPasteDetector(BaseADModel):
                  train_embedding_source='features_only',
                  density_embedding_source='features_only',
                  normalize_embeddings=True,
+                 community_gde=False,
                  pre_cutpaste_jitter=True,
                  cutpaste_area_ratio=(0.02, 0.15),
                  cutpaste_aspect_ratio=0.3,
@@ -257,6 +258,7 @@ class CutPasteDetector(BaseADModel):
 
         self.num_classes = num_classes
         self.normalize_embeddings = normalize_embeddings
+        self.community_gde = community_gde
         self.force_backbone_eval_while_frozen = force_backbone_eval_while_frozen
         self.keep_backbone_bn_eval = keep_backbone_bn_eval
         self.stop_grad_backbone_while_frozen = stop_grad_backbone_while_frozen
@@ -294,9 +296,30 @@ class CutPasteDetector(BaseADModel):
         self.always_refit = True
 
         # GDE (Gaussian Density Estimator)
-        self._gde_mean: Optional[torch.Tensor] = None
-        self._gde_cov_inv: Optional[torch.Tensor] = None
+        self.register_buffer('_gde_mean', None)
+        self.register_buffer('_gde_cov_inv', None)
         self._last_fit_num_samples = 0
+
+    def _load_from_state_dict(self, state_dict, prefix, *args):
+        names = ('_gde_mean', '_gde_cov_inv')
+        mean_key, precision_key = (prefix + name for name in names)
+        if mean_key not in state_dict and precision_key not in state_dict:
+            self._gde_mean = self._gde_cov_inv = None
+        else:
+            mean, precision = state_dict.get(mean_key), state_dict.get(precision_key)
+            if not (
+                isinstance(mean, torch.Tensor) and isinstance(precision, torch.Tensor)
+                and mean.layout == precision.layout == torch.strided
+                and mean.ndim == 1 and mean.numel() == self._backbone_embedding_dim(self.density_embedding_source)
+                and precision.shape == (mean.numel(), mean.numel())
+                and mean.is_floating_point() and precision.dtype == mean.dtype
+                and torch.isfinite(mean).all() and torch.isfinite(precision).all()
+            ):
+                raise RuntimeError(f'{prefix}CutPaste checkpoint needs valid paired density buffers.')
+            for name, saved in zip(names, (mean, precision)):
+                self._buffers[name] = torch.empty_strided(
+                    saved.size(), saved.stride(), dtype=saved.dtype, device=self.imagenet_mean.device)
+        super()._load_from_state_dict(state_dict, prefix, *args)
 
     def _denormalize(self, x):
         """Convert ImageNet-normalized tensor to [0,1] range."""
@@ -383,7 +406,9 @@ class CutPasteDetector(BaseADModel):
             for param in self.backbone.parameters():
                 param.requires_grad = True
             self._backbone_unfrozen = True
-            self._apply_backbone_bn_policy()
+            if self.training:
+                self.backbone.train()
+                self._apply_backbone_bn_policy()
 
     def set_iter_info(self, iter, max_iters):
         """Called by MemoryBankHook. Used for two-phase training (iteration-based).
@@ -401,7 +426,9 @@ class CutPasteDetector(BaseADModel):
                 for param in self.backbone.parameters():
                     param.requires_grad = True
                 self._backbone_unfrozen = True
-                self._apply_backbone_bn_policy()
+                if self.training:
+                    self.backbone.train()
+                    self._apply_backbone_bn_policy()
 
     def _apply_backbone_bn_policy(self):
         if not self.keep_backbone_bn_eval:
@@ -477,6 +504,8 @@ class CutPasteDetector(BaseADModel):
         lw = LedoitWolf()
         lw.fit(all_embeds.numpy())
         cov_inv = torch.from_numpy(lw.precision_).to(all_embeds.device)
+        if self.community_gde:
+            cov_inv = cov_inv.float()
         if was_training:
             self.train()
         return {
@@ -485,6 +514,10 @@ class CutPasteDetector(BaseADModel):
             'num_samples': int(all_embeds.shape[0]),
             'embedding_type': embedding_type,
         }
+
+    def build_memory_bank(self, dataloader):
+        """Support the memory-bank hook's standard fitting entry point."""
+        self.fit(dataloader)
 
     @torch.no_grad()
     def fit(self, dataloader):
@@ -512,6 +545,8 @@ class CutPasteDetector(BaseADModel):
             embeddings = torch.nn.functional.normalize(embeddings, p=2, dim=1)
         delta = embeddings - mean.to(embeddings.device)
         cov_inv = cov_inv.to(embeddings.device)
+        if self.community_gde:
+            return torch.einsum('bd,de,be->b', delta, cov_inv, delta).sqrt()
         dist = (delta @ cov_inv * delta).sum(dim=1)
         dist = dist.clamp(min=1e-10)
         return dist.sqrt()
@@ -606,6 +641,10 @@ class CutPasteDetector(BaseADModel):
             return {'loss': loss}
 
         elif mode == 'predict':
+            if self.community_gde:
+                if self._gde_mean is None or self._gde_cov_inv is None:
+                    raise RuntimeError('Fit CutPaste density on normal training images before predict.')
+                return build_predict_results(data_samples, self._mahalanobis_score(inputs))
             # Use GDE scoring if fitted, otherwise fall back to softmax
             if self._gde_mean is not None and self._gde_cov_inv is not None:
                 # _mahalanobis_score now takes inputs and extracts backbone embedding
@@ -633,5 +672,6 @@ class CutPasteDetector(BaseADModel):
                 # keep tracking the current data stream.
                 nn.Module.train(self.backbone, True)
         elif mode:
+            self.backbone.train()
             self._apply_backbone_bn_policy()
         return self

@@ -7,7 +7,7 @@ from typing import Dict
 import numpy as np
 from mmcv.transforms import BaseTransform
 from PIL import Image
-from torchvision.transforms import CenterCrop, InterpolationMode, RandomRotation, Resize
+from torchvision.transforms import CenterCrop, InterpolationMode, Normalize, RandomRotation, Resize, ToTensor
 
 from baoiad.registry import TRANSFORMS
 
@@ -21,10 +21,15 @@ class CFlowOfficialTransform(BaseTransform):
         size_map: Dict[str, int],
         default_size: int = 256,
         train: bool = False,
+        author_mvtec: bool = False,
     ) -> None:
         self.size_map = {str(key): int(value) for key, value in size_map.items()}
         self.default_size = int(default_size)
         self.train = bool(train)
+        self.author_mvtec = author_mvtec
+        if author_mvtec:
+            self.to_tensor = ToTensor()
+            self.normalize = Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
         self._image_ops: dict[int, list] = {}
         self._mask_ops: dict[int, list] = {}
 
@@ -33,19 +38,18 @@ class CFlowOfficialTransform(BaseTransform):
         return int(self.size_map.get(cls_name, self.default_size))
 
     def _build_image_ops(self, size: int) -> list:
-        ops = [
-            Resize(size, interpolation=InterpolationMode.BILINEAR, antialias=True),
-        ]
+        resize_size = (size, size) if self.author_mvtec else size
+        interpolation = InterpolationMode.LANCZOS if self.author_mvtec else InterpolationMode.BILINEAR
+        ops = [Resize(resize_size, interpolation=interpolation)]
         if self.train:
             ops.append(RandomRotation(5))
         ops.append(CenterCrop(size))
         return ops
 
     def _build_mask_ops(self, size: int) -> list:
-        ops = [
-            Resize(size, interpolation=InterpolationMode.NEAREST, antialias=False),
-        ]
-        if self.train:
+        resize_size = (size, size) if self.author_mvtec else size
+        ops = [Resize(resize_size, interpolation=InterpolationMode.NEAREST, antialias=False)]
+        if self.train and not self.author_mvtec:
             ops.append(
                 RandomRotation(
                     5,
@@ -80,14 +84,19 @@ class CFlowOfficialTransform(BaseTransform):
             img = np.clip(img, 0, 255).astype(np.uint8)
         pil_img = Image.fromarray(img)
         pil_img = self._apply_ops(pil_img, self._get_image_ops(size))
-        results['img'] = np.asarray(pil_img, dtype=np.float32)
-        results['img_shape'] = results['img'].shape[:2]
+        if self.author_mvtec:
+            results['img'] = self.normalize(self.to_tensor(pil_img))
+        else:
+            results['img'] = np.asarray(pil_img, dtype=np.float32)
+        results['img_shape'] = (pil_img.height, pil_img.width)
 
         if 'gt_mask' in results:
             mask = results['gt_mask']
-            mask = (mask > 0).astype(np.uint8) * 255
-            pil_mask = Image.fromarray(mask)
-            pil_mask = self._apply_ops(pil_mask, self._get_mask_ops(size))
-            results['gt_mask'] = (np.asarray(pil_mask) > 0).astype(np.float32)
+            if self.author_mvtec:
+                mask = np.rint(mask * 255).astype(np.uint8)
+            else:
+                mask = (mask > 0).astype(np.uint8) * 255
+            pil_mask = self._apply_ops(Image.fromarray(mask), self._get_mask_ops(size))
+            results['gt_mask'] = np.asarray(pil_mask, dtype=np.float32) / 255
 
         return results

@@ -1,0 +1,64 @@
+{
+  "method": "AA-CLIP",
+  "branch": "Image15",
+  "category": "bottle",
+  "physical_batch": 32,
+  "row_id": "bottle/test/broken_small/020.png",
+  "map_shape": [
+    518,
+    518
+  ],
+  "atol": 1e-06,
+  "rtol": 1e-05,
+  "comparison_rule": "abs(candidate - native_reference) > atol + rtol * abs(native_reference)",
+  "figure_2a": {
+    "source_arrays": [
+      "two-slot-tail-boundaries.npz:output_1[0]",
+      "native-prehead.npz:native_maps[0]"
+    ],
+    "comparison": {
+      "id": "bottle/test/broken_small/020.png",
+      "outside": 202,
+      "max_abs": 9.918212890625e-05
+    }
+  },
+  "figure_2b": {
+    "fixed_head": "CPU",
+    "comparison": "first row of the four recorded operand substitutions",
+    "operand_key_legend": "In <source>_head_<source>_prompt, the first source supplies visual features to the fixed CPU segmentation head. The second source supplies the text prompt tensor. Native and deployed identify the source of each input.",
+    "outside_pixels": {
+      "deployed_head_deployed_prompt": 206,
+      "native_head_deployed_prompt": 25,
+      "deployed_head_native_prompt": 170,
+      "native_head_native_prompt": 0
+    }
+  },
+  "source_file_identifiers": [
+    {
+      "file": "capture.json",
+      "sha256": "abdad299fb6ea88b6aa7bc4ca935ec3911db7918fcca52fb8f5039023a0ed579"
+    },
+    {
+      "file": "two-slot-tail-boundaries.npz",
+      "sha256": "b98996ebbb693019d81954d026adb26244556aec8b82b0ba2b5e8b243eb22ec7"
+    },
+    {
+      "file": "native-prehead.json",
+      "sha256": "10eec59c06bca16990838507baa3b62c33ec1713e8057a996dd7276956eec9e1"
+    },
+    {
+      "file": "native-prehead.npz",
+      "sha256": "52c444448da8e41e9bffe14be788210adf1533268cc311ac695dc6197365add0"
+    },
+    {
+      "file": "source-deployed-cross-head.json",
+      "sha256": "f6f3f31611cb05d810aa84d644294c5aa6842530857b1a1a306fca1b4018fe07"
+    },
+    {
+      "file": "BaoIAD-AACLIP-Bottle-CoreML-Image15B32\u539f\u751f\u4e0e\u90e8\u7f72\u5206\u5272\u5934\u4ea4\u53c9\u590d\u7b97.json",
+      "sha256": "ca395460e8f520f6a37d9633894e2e0a48f7021c4a9240693cadf10ff360c61b"
+    }
+  ],
+  "scope": "One archived pair of float32 anomaly maps. The four fixed-head counts are quoted from the archived operand substitutions.",
+  "map_pair_sha256": "be79b1cb80a8d1b7867904f0bd9f011c16f24c4c935c6b90655f046e00e14075"
+}

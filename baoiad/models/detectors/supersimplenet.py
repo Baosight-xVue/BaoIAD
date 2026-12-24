@@ -14,9 +14,12 @@ from functools import partial
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torchvision.transforms import GaussianBlur
+
+from baoiad.checkpoint import load_checkpoint
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.models.losses.focal_loss import sigmoid_focal_loss
-from baoiad.models.base_ad_model import DiscriminatorADModel
+from baoiad.models.base_ad_model import BaseADModel, DiscriminatorADModel
 
 from baoiad.registry import MODELS
 
@@ -71,7 +74,8 @@ class GaussianBlur2d(nn.Module):
 class UpscalingFeatureExtractor(nn.Module):
     """WideResNet-50-2 feature extractor with multi-scale upscaling."""
 
-    def __init__(self, backbone='wide_resnet50_2', layers=('layer2', 'layer3'), patch_size: int = 3):
+    def __init__(self, backbone='wide_resnet50_2', layers=('layer2', 'layer3'),
+                 patch_size: int = 3, align_corners: bool = False):
         super().__init__()
         # backbone built via MODELS.build(dict(type='RawBackbone', ...))
         if isinstance(backbone, dict):
@@ -84,6 +88,7 @@ class UpscalingFeatureExtractor(nn.Module):
         self.layer3 = wrn.layer3
         self.layer4 = wrn.layer4
         self._layers = layers
+        self.align_corners = align_corners
         ch = wrn.channel_dims
         self._layer_map = {
             'layer1': (self.layer1, ch[0]),
@@ -114,7 +119,8 @@ class UpscalingFeatureExtractor(nn.Module):
         _, _, h, w = features[0].shape
         feature_map = []
         for feat in features:
-            resized = F.interpolate(feat, size=(h * 2, w * 2), mode='bilinear', align_corners=False)
+            resized = F.interpolate(feat, size=(h * 2, w * 2), mode='bilinear',
+                                    align_corners=self.align_corners)
             feature_map.append(resized)
         feature_map = torch.cat(feature_map, dim=1)
         return self.pooler(feature_map)
@@ -480,3 +486,70 @@ class SuperSimpleNetDetector(DiscriminatorADModel):
         super().train(mode)
         self.feature_extractor.eval()
         return self
+
+
+@MODELS.register_module()
+class SuperSimpleNetReleaseDetector(BaseADModel):
+    """Score an ICPR or JIMS release checkpoint using its original features."""
+
+    _release_prefixes = {
+        'feature_adaptor.': 'adaptor.',
+        'discriminator.seg.': 'segdec.seg_head.',
+        'discriminator.dec_head.': 'segdec.cls_conv.',
+        'discriminator.fc_score.': 'segdec.cls_fc.',
+    }
+
+    def __init__(self, release_checkpoint, category, variant, backbone='wide_resnet50_2',
+                 data_preprocessor=None, init_cfg=None):
+        super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
+        if variant not in ('icpr', 'jims'):
+            raise ValueError('Select the icpr or jims SuperSimpleNet release.')
+        if not release_checkpoint or not category:
+            raise ValueError('Set the SuperSimpleNet release checkpoint and its category.')
+        self.category = category
+        self.use_adapted_classifier_features = variant == 'icpr'
+        self.feature_extractor = UpscalingFeatureExtractor(backbone, align_corners=True)
+        channels = self.feature_extractor.channels
+        self.adaptor = FeatureAdapter(channels)
+        self.segdec = SegmentationDetectionModule(channels, stop_grad=False)
+        self.blur = GaussianBlur(kernel_size=25, sigma=4.0)
+        self._load_release_state(release_checkpoint)
+
+    def _load_release_state(self, release_checkpoint) -> None:
+        original = load_checkpoint(release_checkpoint, trusted=False)
+        translated = {
+            target + key[len(source):]: value
+            for key, value in original.items()
+            for source, target in self._release_prefixes.items()
+            if key.startswith(source)
+        }
+        if len(translated) != len(original):
+            raise ValueError('Unrecognized SuperSimpleNet release checkpoint keys.')
+        for scope, module in (('adaptor', self.adaptor), ('segdec', self.segdec)):
+            subset = {key.removeprefix(f'{scope}.'): value for key, value in translated.items()
+                      if key.startswith(f'{scope}.')}
+            for name, value in module.state_dict().items():
+                saved = subset.get(name)
+                if not isinstance(saved, torch.Tensor) or saved.dtype != value.dtype:
+                    raise ValueError(f'Missing or incompatible SuperSimpleNet tensor {scope}.{name}.')
+            module.load_state_dict(subset, strict=True)
+
+    def forward(self, inputs, data_samples=None, mode='predict'):
+        if mode != 'predict':
+            raise ValueError('SuperSimpleNet release checkpoints are configured for prediction.')
+        if isinstance(inputs, (list, tuple)):
+            inputs = torch.stack(inputs)
+        if inputs.shape[1:] != (3, 256, 256):
+            raise ValueError('SuperSimpleNet release inference expects 256×256 RGB inputs.')
+        if data_samples and any(sample.cls_name != self.category for sample in data_samples):
+            raise ValueError(f'SuperSimpleNet release state is for category {self.category!r}.')
+
+        features = self.feature_extractor(inputs)
+        adapted = self.adaptor(features)
+        classifier_features = adapted if self.use_adapted_classifier_features else features
+        maps, logits = self.segdec(adapted, classifier_features)
+        maps = self.blur(F.interpolate(maps, size=(256, 256), mode='bilinear', align_corners=False))
+        maps, logits = maps.detach().cpu(), logits.detach().cpu()
+        return build_predict_results(data_samples, logits.sigmoid(), maps, extra_scores=dict(
+            pred_score_logit=logits, pred_score_max=maps.flatten(1).amax(dim=1),
+        ))

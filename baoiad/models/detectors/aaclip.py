@@ -136,13 +136,17 @@ def _gaussian_blur_bchw(
 ) -> torch.Tensor:
     radius = kernel_size // 2
     coord = torch.arange(kernel_size, device=x.device, dtype=x.dtype) - radius
-    kernel_1d = torch.exp(-(coord ** 2) / (2 * sigma * sigma))
-    kernel_1d = kernel_1d / kernel_1d.sum()
-    kernel_2d = torch.outer(kernel_1d, kernel_1d)
-    kernel = kernel_2d.view(1, 1, kernel_size, kernel_size).repeat(
-        x.shape[1], 1, 1, 1
-    )
-    return F.conv2d(x, kernel, padding=radius, groups=x.shape[1])
+    scale = x.new_tensor(sigma)
+    kernel = torch.exp(-coord.pow(2.0) / (2 * scale.pow(2.0)))
+    kernel = kernel / kernel.sum()
+    channels = x.shape[1]
+    horizontal = kernel.view(1, 1, 1, kernel_size).expand(channels, -1, -1, -1)
+    vertical = kernel.view(1, 1, kernel_size, 1).expand(channels, -1, -1, -1)
+    # Match the author's separable filter, including reflection at the patch grid edges.
+    x = F.conv2d(F.pad(x, (radius, radius, 0, 0), mode='reflect'),
+                 horizontal, groups=channels)
+    return F.conv2d(F.pad(x, (0, 0, radius, radius), mode='reflect'),
+                    vertical, groups=channels)
 
 
 class FocalLoss(nn.Module):
@@ -875,6 +879,13 @@ class AACLIPDetector(VisionLanguageADModel):
             loss_seg = current_seg_loss if loss_seg is None else loss_seg + current_seg_loss
 
         return dict(loss=loss, loss_cls=loss_cls, loss_seg=loss_seg)
+
+    def parse_losses(self, losses):
+        """Optimize the author total and report its components separately."""
+        return super().parse_losses({
+            f'{name[5:]}_component' if name.startswith('loss_') else name: value
+            for name, value in losses.items()
+        })
 
     def _predict_with_model(
         self,

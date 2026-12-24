@@ -16,6 +16,25 @@ EfficientAD combines a lightweight patch description network (PDN) with a studen
 | [`efficientad_256_mvtec_strict.py`](efficientad_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`efficientad_256_visa.py`](efficientad_256_visa.py) | VisA |
 
+The [calibrated EfficientAD-S config](efficientad_s_256_mvtec_calibrated.py)
+loads the complete 256 px fixed-last local state, including teacher moments
+and the two branches' quantiles. The conversion uses the SHA-256 in the
+completed run receipt to bind the saved quantiles to their checkpoint.
+
+```sh
+PYTHONPATH="$PWD" python tools/convert_efficientad_calibrated.py \
+  iter_70000.pth receipt.json efficientad-calibrated.pth --trusted-checkpoint
+python tools/test.py configs/efficientad/efficientad_s_256_mvtec_calibrated.py \
+  --offline --cfg-options model.calibrated_checkpoint=efficientad-calibrated.pth \
+  test_dataloader.dataset.data_root=/path/to/mvtec_ad
+```
+
+Use the trusted flag for a verified local legacy checkpoint that needs pickle
+loading. The inference config safely reloads the converted tensor-only file
+and uses the saved calibration. Set the dataset category to the one in the run
+receipt. This configuration follows the fixed local state and Anomalib
+inference comparison.
+
 <!-- BaoIAD repo-local evidence: start -->
 
 ### MVTec AD result summary

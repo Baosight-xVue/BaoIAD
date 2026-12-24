@@ -25,10 +25,10 @@ from baoiad.datasets.transforms.formatting import (  # noqa: F401
     PackGLASSInputs,
     PackRDPPInputs,
 )
-from baoiad.datasets.transforms.loading import LoadImage, LoadMask  # noqa: F401
+from baoiad.datasets.transforms.loading import DRAEMReleaseTestInput, LoadImage, LoadMask  # noqa: F401
 
 __all__ = [
-    'LoadImage', 'LoadMask', 'ResizeAD', 'RandomRotation', 'NormalizeAD',
+    'LoadImage', 'LoadMask', 'DRAEMReleaseTestInput', 'ResizeAD', 'RandomRotation', 'NormalizeAD',
     'GenerateRDPPNoise',
     'OpenCLIPPreprocessAD',
     'PyramidFlowStrictTrainTransform',

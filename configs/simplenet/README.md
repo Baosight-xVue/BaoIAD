@@ -16,6 +16,11 @@ SimpleNet adds a simple feature adaptor and discriminator on top of a frozen pre
 | [`simplenet_wrn50_288_mvtec_strict.py`](simplenet_wrn50_288_mvtec_strict.py) | MVTec AD reference configuration |
 | [`simplenet_wrn50_288_visa.py`](simplenet_wrn50_288_visa.py) | VisA |
 
+The MVTec reference configuration runs four Train passes per observation
+with two fresh workers per iterator. It saves the checkpoint with the highest
+image AUROC and uses pixel AUROC to break ties. The benchmark reports all
+metrics from the selected observation.
+
 <!-- BaoIAD repo-local evidence: start -->
 
 ### MVTec AD result summary

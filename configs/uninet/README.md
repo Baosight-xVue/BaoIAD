@@ -16,6 +16,19 @@ UniNet provides a unified architecture for anomaly detection that supports multi
 | [`uninet_256_mvtec_strict.py`](uninet_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`uninet_256_visa.py`](uninet_256_visa.py) | VisA |
 
+The [author OC inference config](uninet_author_256_mvtec.py) uses the graph
+from UniNet revision `0c211bacca7070b4b46a6841bb03b47800e25fd2`. Put that
+checkout on `PYTHONPATH`. In a config derived from it, set
+`model.task_checkpoint` and `model.source_teacher_checkpoint`, and bind the
+same category in `model.category` and `test_dataloader.dataset.cls_names`.
+Keep checkpoint paths containing spaces in the config file for MMEngine.
+Run `tools/test.py` with the derived config and no extra checkpoint argument.
+The model processes one image per forward and finalizes the category before
+passing image scores and pixel maps to the evaluator. The author config reports
+image and pixel AUROC and PRO at the author's one-decimal percentage precision,
+expressed on BaoIAD's 0–1 scale. Its PRO uses ascending thresholds, strict
+FPR < 0.30 and min–max normalization over the retained points.
+
 <!-- BaoIAD repo-local evidence: start -->
 
 ### MVTec AD result summary

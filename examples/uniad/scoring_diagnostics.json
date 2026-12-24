@@ -1,0 +1,201 @@
+{
+  "slurm8": {
+    "source_sha256": "31aca3522f41e4d087178b1480d1a4406c6a4ccba7abb363c911996dfb49a929",
+    "duplicates": [
+      {
+        "id": "pill/test/color/016.png",
+        "rank": 5,
+        "identical_fields": [
+          "mask",
+          "pred",
+          "std",
+          "pool16",
+          "label"
+        ],
+        "map_max_abs": 0.0
+      },
+      {
+        "id": "cable/test/poke_insulation/009.png",
+        "rank": 6,
+        "identical_fields": [
+          "mask",
+          "pred",
+          "std",
+          "pool16",
+          "label"
+        ],
+        "map_max_abs": 0.0
+      },
+      {
+        "id": "metal_nut/test/color/021.png",
+        "rank": 7,
+        "identical_fields": [
+          "mask",
+          "pred",
+          "std",
+          "pool16",
+          "label"
+        ],
+        "map_max_abs": 0.0
+      }
+    ],
+    "auc_direction_flipped": {
+      "pill": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "grid": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "metal_nut": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "bottle": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "leather": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "capsule": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "zipper": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "carpet": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "screw": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "cable": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "hazelnut": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "transistor": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "tile": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "wood": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "toothbrush": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      }
+    }
+  },
+  "torch1": {
+    "source_sha256": "78a6163a1ec13a49f650b20c40119879b17290a83e921658ed3a2e6496c5fb1f",
+    "duplicates": [],
+    "auc_direction_flipped": {
+      "pill": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "cable": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "metal_nut": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "hazelnut": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "carpet": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "grid": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "screw": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "wood": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "leather": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "tile": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "zipper": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "bottle": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "capsule": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "transistor": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      },
+      "toothbrush": {
+        "image_pool16": false,
+        "pixel": false,
+        "image_std": false
+      }
+    }
+  }
+}

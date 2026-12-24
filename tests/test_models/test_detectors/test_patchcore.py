@@ -65,3 +65,24 @@ def test_patchcore_alignment_config_freezes_reference_settings():
     assert cfg.model.head.coreset_sampling_method == 'approx_greedy'
     assert cfg.model.head.coreset_projection_dim == 128
     assert cfg.model.head.coreset_starting_points == 10
+
+
+@pytest.mark.parametrize(('dimension', 'expected'), [
+    (128, [24, 47, 37, 9, 7]),
+    (1024, [17, 13, 37, 10, 7]),
+])
+def test_amazon_coreset_preserves_pinned_sampler_indices(dimension, expected):
+    import numpy as np
+
+    from baoiad.models.detectors.patchcore_release import amazon_coreset_indices
+
+    features = (torch.arange(50 * dimension, dtype=torch.float32) % 103).reshape(50, dimension) / 103
+    previous = np.random.get_state()
+    try:
+        np.random.seed(17)
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(17)
+            selected = amazon_coreset_indices(features, torch.device('cpu'))
+    finally:
+        np.random.set_state(previous)
+    assert selected.tolist() == expected

@@ -210,6 +210,7 @@ class TestPyramidFlowDetector(TestCase):
             'encoder': None,
             'num_level': 2,
             'template_pipeline': [],
+            'sort_template_by_path': True,
         })
         model.eval()
 
@@ -217,9 +218,12 @@ class TestPyramidFlowDetector(TestCase):
             def __init__(self):
                 self.pipeline = lambda data: {'inputs': data['inputs'] + 100.0}
                 self.samples = [
-                    {'inputs': torch.ones(3, 4, 4)},
-                    {'inputs': torch.ones(3, 4, 4) * 2.0},
+                    {'inputs': torch.ones(3, 4, 4) * 2.0, 'img_path': '002.png'},
+                    {'inputs': torch.ones(3, 4, 4), 'img_path': '001.png'},
                 ]
+
+            def get_data_info(self, idx):
+                return self.samples[idx]
 
             def __len__(self):
                 return len(self.samples)
@@ -240,6 +244,7 @@ class TestPyramidFlowDetector(TestCase):
         model.build_template_from_dataloader(dataloader, torch.device('cpu'))
 
         assert captured == [1.0, 2.0]
+        assert dataloader.dataset.get_data_info(0)['img_path'] == '002.png'
 
     def test_encoder_frozen(self):
         """Test that encoder parameters are frozen."""

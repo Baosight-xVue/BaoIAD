@@ -1,29 +1,38 @@
 # 训练与测试
 
+下面的作者协议训练示例用测试集做验证。独立选轮次时应另划验证集。只加载来源可信的配置、制品包和权重。
+
 ## 训练
 
 ### 基本训练
 
 ```bash
-python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
+python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py --protocol author-reference \
     --work-dir runs/patchcore
 ```
 
 ### 单类别训练
 
 ```bash
-python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
+python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py --protocol author-reference \
     --work-dir runs/patchcore_bottle \
     --cfg-options \
+    train_dataloader.dataset.data_root=data/mvtec_ad \
     train_dataloader.dataset.cls_names="['bottle']" \
-    train_dataloader.dataset.multi_class=False
+    train_dataloader.dataset.multi_class=False \
+    val_dataloader.dataset.data_root=data/mvtec_ad \
+    val_dataloader.dataset.cls_names="['bottle']" \
+    val_dataloader.dataset.multi_class=False \
+    test_dataloader.dataset.data_root=data/mvtec_ad \
+    test_dataloader.dataset.cls_names="['bottle']" \
+    test_dataloader.dataset.multi_class=False
 ```
 
 ## 测试
 
 ```bash
 python tools/test.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
-    runs/patchcore/best.pth
+    "$(cat runs/patchcore/last_checkpoint)"
 ```
 
 ## 记忆库方法

@@ -13,7 +13,9 @@ from sklearn.metrics import (
 )
 
 from baoiad.evaluation.aupimo import compute_pimo
-from baoiad.evaluation.aupro import compute_aupro
+from baoiad.evaluation.aupro import (
+    compute_aupro, compute_cflow_release_pro, compute_nsa_release_pro, compute_simplenet_release_pro,
+)
 from baoiad.evaluation.ece import compute_ece, compute_pixel_ece
 from baoiad.evaluation.fpr_at_tpr import compute_fpr_at_tpr
 from baoiad.registry import METRICS
@@ -28,6 +30,8 @@ class AnomalyDetectionMetric(BaseMetric):
 
     Args:
         metrics: List of metric names to compute. Default: all supported.
+        aupro_max_fpr: Upper FPR limit for the normalized generic AU-PRO.
+            The default of 0.30 is used for MVTec AD.
     """
 
     SUPPORTED_METRICS = (
@@ -48,10 +52,15 @@ class AnomalyDetectionMetric(BaseMetric):
         resize_mask: Optional[int | Sequence[int]] = None,
         resize_gt_mask_mode: str = 'nearest',
         resize_gt_mask_threshold: Optional[float] = None,
-        normalize_image_scores: bool = False,
+        normalize_image_scores: bool | str = False,
         normalize_pred_maps: bool | str = False,
         flip_auroc_if_below_half: bool = False,
         image_score_field: str = 'pred_score',
+        simplenet_release_pro: bool = False,
+        cflow_release_pro: bool = False,
+        nsa_release_pro: bool = False,
+        gt_mask_nonzero_is_anomaly: bool = False,
+        aupro_max_fpr: float = 0.30,
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
@@ -69,7 +78,20 @@ class AnomalyDetectionMetric(BaseMetric):
         self.resize_gt_mask_threshold = (
             None if resize_gt_mask_threshold is None else float(resize_gt_mask_threshold)
         )
+        if normalize_image_scores not in (False, True, 'torch_float32'):
+            raise ValueError("normalize_image_scores must be a boolean or 'torch_float32'.")
         self.normalize_image_scores = normalize_image_scores
+        if sum((simplenet_release_pro, cflow_release_pro, nsa_release_pro)) > 1:
+            raise ValueError('Select one author AUPRO implementation.')
+        self.aupro_max_fpr = float(aupro_max_fpr)
+        if not 0 < self.aupro_max_fpr <= 1:
+            raise ValueError('aupro_max_fpr must be in (0, 1].')
+        if any((simplenet_release_pro, cflow_release_pro, nsa_release_pro)) and self.aupro_max_fpr != 0.30:
+            raise ValueError('aupro_max_fpr is configurable only for generic AU-PRO.')
+        self.simplenet_release_pro = simplenet_release_pro
+        self.cflow_release_pro = cflow_release_pro
+        self.nsa_release_pro = nsa_release_pro
+        self.gt_mask_nonzero_is_anomaly = gt_mask_nonzero_is_anomaly
         if normalize_pred_maps is True:
             normalize_pred_maps = 'per_image'
         elif normalize_pred_maps is False:
@@ -157,8 +179,18 @@ class AnomalyDetectionMetric(BaseMetric):
                 pred_map = pm.squeeze().numpy()
                 gt_mask = gm.squeeze().numpy()
 
+            # CFlow's author reduction keeps float64 scores. A channel axis on
+            # one of two equal spatial planes requires no interpolation.
+            same_cflow_plane = (
+                self.cflow_release_pro
+                and gt_mask.ndim in (2, 3) and pred_map.ndim in (2, 3)
+                and gt_mask.shape[-2:] == pred_map.shape[-2:]
+                and gt_mask.shape[:-2] in ((), (1,))
+                and pred_map.shape[:-2] in ((), (1,))
+            )
             # Align pred_anomaly_map to gt_mask size
-            if gt_mask.size > 1 and pred_map.size > 1 and gt_mask.shape != pred_map.shape:
+            if (gt_mask.size > 1 and pred_map.size > 1
+                    and gt_mask.shape != pred_map.shape and not same_cflow_plane):
                 import torch
                 import torch.nn.functional as Fnn
                 # pred_map may be (1,H,W) or (H,W), gt_mask may be (H,W)
@@ -221,35 +253,38 @@ class AnomalyDetectionMetric(BaseMetric):
         }
         if self.normalize_image_scores:
             pred_scores_by_field = {
-                key: self._minmax_normalize(value)
+                key: self._normalize_image_scores(value)
                 for key, value in pred_scores_by_field.items()
             }
         image_scores = pred_scores_by_field[self.image_score_field]
+        if self.normalize_image_scores == 'torch_float32' and not np.isfinite(image_scores).all():
+            raise ValueError('Author float32 min-max image scores are undefined for this cohort.')
 
-        # For pixel-level: need per-sample 2D arrays for AUPRO/AUPIMO.
-        gt_masks_2d = []
-        pred_maps_2d = []
-        for sample in samples:
-            spatial_shape = sample.get('gt_mask_shape')
-            if spatial_shape is None:
-                n_pixels = len(sample['gt_mask'])
-                side = int(np.sqrt(n_pixels))
-                spatial_shape = (side, side)
-            h, w = spatial_shape
-            gt_masks_2d.append(np.asarray(sample['gt_mask']).reshape(h, w))
-            pred_maps_2d.append(np.asarray(sample['pred_anomaly_map']).reshape(h, w))
+        spatial_metrics = {'pixel_auroc', 'pixel_f1max', 'pixel_ap', 'pixel_ece', 'aupro', 'aupimo'}
+        if spatial_metrics.intersection(self.metric_names):
+            # For pixel-level: need per-sample 2D arrays for AUPRO/AUPIMO.
+            gt_masks_2d = []
+            pred_maps_2d = []
+            for sample in samples:
+                spatial_shape = sample.get('gt_mask_shape')
+                if spatial_shape is None:
+                    n_pixels = len(sample['gt_mask'])
+                    side = int(np.sqrt(n_pixels))
+                    spatial_shape = (side, side)
+                h, w = spatial_shape
+                gt_masks_2d.append(np.asarray(sample['gt_mask']).reshape(h, w))
+                pred_maps_2d.append(np.asarray(sample['pred_anomaly_map']).reshape(h, w))
 
-        gt_masks_flat = np.concatenate([s['gt_mask'] for s in samples])
-        # Some reference pipelines resize grayscale masks bilinearly, which
-        # produces fractional edge pixels. Official metric code bins those
-        # masks back to integer labels before AUROC/AP-style pixel metrics.
-        gt_masks_flat_binary = gt_masks_flat.astype(np.uint8)
-
-        # 2D versions for region-based metrics
-        gt_masks_2d_binary = [gt_mask.astype(np.uint8) for gt_mask in gt_masks_2d]
-        if self.normalize_pred_maps is not None:
-            pred_maps_2d = self._normalize_pred_maps_2d(pred_maps_2d, self.normalize_pred_maps)
-        pred_maps_flat = np.concatenate([pred_map.reshape(-1) for pred_map in pred_maps_2d])
+            # Some references treat any nonzero GT pixel as anomalous.
+            # The default path uses integer binning after fractional mask resizing.
+            gt_masks_2d_binary = [
+                (mask != 0).astype(np.uint8) if self.gt_mask_nonzero_is_anomaly else mask.astype(np.uint8)
+                for mask in gt_masks_2d
+            ]
+            gt_masks_flat_binary = np.concatenate([mask.reshape(-1) for mask in gt_masks_2d_binary])
+            if self.normalize_pred_maps is not None:
+                pred_maps_2d = self._normalize_pred_maps_2d(pred_maps_2d, self.normalize_pred_maps)
+            pred_maps_flat = np.concatenate([pred_map.reshape(-1) for pred_map in pred_maps_2d])
 
         result: Dict[str, float] = {}
 
@@ -272,7 +307,14 @@ class AnomalyDetectionMetric(BaseMetric):
                 elif m == 'pixel_ap':
                     result[m] = self._safe_ap(gt_masks_flat_binary, pred_maps_flat)
                 elif m == 'aupro':
-                    result[m] = compute_aupro(gt_masks_2d, pred_maps_2d)
+                    if self.simplenet_release_pro:
+                        result[m] = compute_simplenet_release_pro(gt_masks_2d, pred_maps_2d)
+                    elif self.cflow_release_pro:
+                        result[m] = compute_cflow_release_pro(gt_masks_2d, pred_maps_2d)
+                    elif self.nsa_release_pro:
+                        result[m] = compute_nsa_release_pro(gt_masks_2d, pred_maps_2d)
+                    else:
+                        result[m] = compute_aupro(gt_masks_2d, pred_maps_2d, max_fpr=self.aupro_max_fpr)
                 elif m == 'aupimo':
                     result[m] = compute_pimo(gt_masks_2d, pred_maps_2d)
                 elif m == 'image_ece':
@@ -287,6 +329,15 @@ class AnomalyDetectionMetric(BaseMetric):
                 result[m] = 0.0
 
         return result
+
+    def _normalize_image_scores(self, scores: np.ndarray) -> np.ndarray:
+        if self.normalize_image_scores == 'torch_float32':
+            import torch
+
+            values = torch.as_tensor(scores, dtype=torch.float32)
+            low = values.min()
+            return ((values - low) / (values.max() - low)).numpy()
+        return self._minmax_normalize(scores)
 
     @staticmethod
     def _minmax_normalize(y_score: np.ndarray) -> np.ndarray:

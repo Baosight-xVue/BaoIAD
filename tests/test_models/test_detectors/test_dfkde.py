@@ -1,5 +1,7 @@
 """Tests for DFKDEDetector."""
 
+import io
+
 import pytest
 import torch
 from torch import nn
@@ -105,3 +107,37 @@ def test_build_memory_bank_does_not_shrink_pca_for_small_sample_count(monkeypatc
     model.eval()
     with pytest.raises(Exception):
         model(torch.randn(2, 3, 8, 8), _make_data_samples(2, 8, 8), mode='predict')
+
+
+def test_fitted_checkpoint_roundtrip_preserves_statistics_and_raw_scores(monkeypatch):
+    monkeypatch.setattr(backbone_utils, 'build_feature_extractor',
+                        lambda *args, **kwargs: nn.Identity())
+    cfg = dict(type='DFKDEDetector', backbone='resnet18', n_pca_components=4)
+    fitted = MODELS.build(cfg)
+    generator = torch.Generator().manual_seed(4)
+    train = torch.randn(24, 32, 4, 4, generator=generator)
+    query = torch.randn(2, 32, 4, 4, generator=generator)
+    fitted(train, mode='loss')
+    fitted.build_memory_bank()
+
+    archive = io.BytesIO()
+    torch.save(fitted.state_dict(), archive)
+    archive.seek(0)
+    checkpoint = torch.load(archive, weights_only=True)
+    assert len(checkpoint) == 6
+    reloaded = MODELS.build(cfg)
+    reloaded.load_state_dict(checkpoint, strict=True)
+    reloaded.build_memory_bank()
+    for name, tensor in reloaded.state_dict().items():
+        assert tensor.stride() == checkpoint[name].stride()
+        torch.testing.assert_close(tensor, checkpoint[name], rtol=0, atol=0)
+    expected = fitted.classifier.predict(fitted.extract_features(query))
+    actual = reloaded.classifier.predict(reloaded.extract_features(query))
+    assert torch.isfinite(expected).all()
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+    legacy = MODELS.build(cfg)
+    reloaded.load_state_dict(legacy.state_dict(), strict=True)
+    assert not reloaded.state_dict()
+    with pytest.raises(ValueError, match='Memory bank is empty'):
+        reloaded.build_memory_bank()

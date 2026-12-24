@@ -1,0 +1,12 @@
+include CITATION.cff NOTICE.anomalib14
+include .github/constraints/ci-cpu.txt
+recursive-include baoiad *.py *.cpp *.cc *.cu *.hpp *.mm
+recursive-include configs *.py *.md
+recursive-include tools *.py *.sh
+recursive-include examples *.py *.sh *.md *.json *.npz *.zip *.gz
+prune examples/custom_method/demo_data
+global-exclude *.py[cod] .DS_Store
+include PATCHCORE_ONNX.md
+include DEPLOYMENT_CHECKS.md
+include NETWORK_COMPONENTS.md
+recursive-include baoiad/deploy/network_blocks *.h

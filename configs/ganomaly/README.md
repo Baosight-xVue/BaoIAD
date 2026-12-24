@@ -11,14 +11,48 @@ GANomaly uses an encoder-decoder-encoder GAN architecture for anomaly detection.
 
 ### Configs
 
+The strict MVTec configuration uses the released folder preprocessing and
+float32 cohort min-max scoring. As in the release, an exactly constant
+cohort has no defined normalized score. The MVTec use is a dataset adaptation
+of the author program. Training reproduces the extra generator forward for the
+author's periodic preview. After epoch scoring, the fixed preview input is the
+first scoring batch. BaoIAD performs the forward in memory. The best-AUROC
+checkpoint follows the release's strictly greater comparison, starting at zero.
+
 | Config | Description |
 |--------|-------------|
 | [`ganomaly_256_mvtec_strict.py`](ganomaly_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`ganomaly_256_visa.py`](ganomaly_256_visa.py) | VisA |
 
+The strict MVTec adapter uses the author's explicit `manualseed` branch
+with BaoIAD seed 42 by default. Each worker resets NumPy to this seed and
+retains its PyTorch-provided Python and Torch states. The adapter enables
+cuDNN's deterministic flag for the run. The original launcher defaults to
+`manualseed=-1`, which leaves the process RNGs unseeded by the launcher.
+
+For a pair of native author archives at 256 px, run
+`python tools/convert_ganomaly_author_checkpoint.py <weights_dir> <bao_checkpoint>`.
+The directory contains `netG.pth` and `netD.pth` from the same author epoch.
+Load the resulting checkpoint with `tools/test.py` and
+`ganomaly_256_mvtec_strict.py` for the matching category. The checkpoint carries
+the two input hashes and the source epoch. The native format stores model
+weights and the epoch, so the result supports evaluation and weight
+initialization.
+
+
 <!-- BaoIAD repo-local evidence: start -->
 
 ### MVTec AD result summary
+
+The strict MVTec and inherited VisA configs use the author's first-convolution padding of 1.
+For checkpoints and benchmark summaries produced with historical BaoIAD padding, set
+`model.input_padding=4` when replaying the corresponding config.
+
+Strict MVTec validation and testing use generator BatchNorm batch statistics
+and update its running buffers, matching the released GANomaly evaluation loop.
+Scores therefore depend on how images are batched. Set
+`model.author_batchnorm_eval=False` to use stored running statistics in evaluation,
+as the VisA config and direct evaluation-mode prediction do.
 
 | #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
 |---|---|---|---|---|---|---|

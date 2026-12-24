@@ -126,7 +126,7 @@ def residual_hits(root: Path = ROOT, paths: tuple[str, ...] | None = None) -> li
                 # fields, but do not reject user-facing guide prose or toctree entries.
                 terms = tuple(t for t in terms if t != 'caveat')
             for term in terms:
-                if term in line:
+                if re.search(r'(?<![\w-])' + re.escape(term) + r'(?![\w-])', line):
                     hits.append(Hit(rel, term, lineno, line.strip()))
             if not is_alignment_doc and re.search(r'\|\s*strict\s*\|', line):
                 hits.append(Hit(rel, 'strict-status-column', lineno, line.strip()))

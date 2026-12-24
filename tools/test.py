@@ -11,8 +11,8 @@ if ROOT not in sys.path:
 
 # Match tools/train.py: allow forcing CPU before importing torch.
 if '--cpu' in sys.argv:
-    os.environ['CUDA_VISIBLE_DEVICES'] = ''
-    os.environ['PYTORCH_MPS_DISABLE'] = '1'
+    from tools.runtime_options import select_cpu
+    select_cpu()
 
 from mmengine.config import Config, DictAction
 from mmengine.runner import Runner

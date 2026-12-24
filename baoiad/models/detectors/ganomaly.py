@@ -29,12 +29,12 @@ def _pad_nextpow2(batch):
 
 class Encoder(nn.Module):
     def __init__(self, input_size, latent_vec_size, num_input_channels, n_features,
-                 extra_layers=0, add_final_conv_layer=True):
+                 extra_layers=0, add_final_conv_layer=True, *, input_padding=4):
         super().__init__()
         self.input_layers = nn.Sequential()
         self.input_layers.add_module(
             f'initial-conv-{num_input_channels}-{n_features}',
-            nn.Conv2d(num_input_channels, n_features, kernel_size=4, stride=2, padding=4, bias=False),
+            nn.Conv2d(num_input_channels, n_features, kernel_size=4, stride=2, padding=input_padding, bias=False),
         )
         self.input_layers.add_module(f'initial-relu-{n_features}', nn.LeakyReLU(0.2, inplace=True))
 
@@ -136,9 +136,9 @@ class Decoder(nn.Module):
 # ==================== Discriminator ====================
 
 class GanomalyDiscriminator(nn.Module):
-    def __init__(self, input_size, num_input_channels, n_features, extra_layers=0):
+    def __init__(self, input_size, num_input_channels, n_features, extra_layers=0, *, input_padding=4):
         super().__init__()
-        encoder = Encoder(input_size, 1, num_input_channels, n_features, extra_layers)
+        encoder = Encoder(input_size, 1, num_input_channels, n_features, extra_layers, input_padding=input_padding)
         layers = []
         for block in encoder.children():
             if isinstance(block, nn.Sequential):
@@ -161,13 +161,13 @@ class GanomalyDiscriminator(nn.Module):
 
 class Generator(nn.Module):
     def __init__(self, input_size, latent_vec_size, num_input_channels, n_features,
-                 extra_layers=0, add_final_conv_layer=True):
+                 extra_layers=0, add_final_conv_layer=True, *, input_padding=4):
         super().__init__()
         self.encoder1 = Encoder(input_size, latent_vec_size, num_input_channels, n_features,
-                                extra_layers, add_final_conv_layer)
+                                extra_layers, add_final_conv_layer, input_padding=input_padding)
         self.decoder = Decoder(input_size, latent_vec_size, num_input_channels, n_features, extra_layers)
         self.encoder2 = Encoder(input_size, latent_vec_size, num_input_channels, n_features,
-                                extra_layers, add_final_conv_layer)
+                                extra_layers, add_final_conv_layer, input_padding=input_padding)
 
     def forward(self, x):
         latent_i = self.encoder1(x)
@@ -260,12 +260,18 @@ class GanomalyDetector(ReconstructionADModel):
         data_preprocessor=None,
         init_cfg=None,
         strict=False,
+        input_padding=4,
+        author_batchnorm_eval=False,
         **kwargs,
     ):
         super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
 
         self.input_size = tuple(input_size)
         self.strict = bool(strict)
+        self.author_batchnorm_eval = author_batchnorm_eval
+        self._author_preview_interval = None
+        self._author_preview_input = None
+        self._author_total_steps = 0
         self.generator = Generator(
             input_size=self.input_size,
             latent_vec_size=latent_vec_size,
@@ -273,12 +279,14 @@ class GanomalyDetector(ReconstructionADModel):
             n_features=n_features,
             extra_layers=extra_layers,
             add_final_conv_layer=add_final_conv_layer,
+            input_padding=input_padding,
         )
         self.discriminator = GanomalyDiscriminator(
             input_size=self.input_size,
             num_input_channels=num_input_channels,
             n_features=n_features,
             extra_layers=extra_layers,
+            input_padding=input_padding,
         )
 
         self.loss_enc = MODELS.build(enc_loss)
@@ -331,6 +339,31 @@ class GanomalyDetector(ReconstructionADModel):
         losses['pred_real'] = pred_real
         return losses
 
+    def start_author_preview(self, interval: int, batch_size: int) -> None:
+        if not self.strict or not self.author_batchnorm_eval:
+            raise ValueError('GANomaly author preview requires strict training and author BN scoring.')
+        if not batch_size:
+            raise ValueError('GANomaly author preview requires a fixed training batch size.')
+        self._author_preview_interval = interval
+        self._author_train_batch_size = batch_size
+        self._author_total_steps = 0
+        self._author_preview_input = None
+
+    def begin_author_validation(self, batch_size: int) -> None:
+        if self._author_preview_interval is not None:
+            if batch_size != self._author_train_batch_size:
+                raise ValueError('GANomaly author preview requires the same nominal train and validation batch size.')
+            self._author_total_steps = 0
+
+    def stop_author_preview(self) -> None:
+        self._author_preview_interval = None
+        self._author_preview_input = None
+
+    def _record_author_batch(self, inputs) -> None:
+        self._author_total_steps += self._author_train_batch_size
+        if self._author_total_steps == self._author_train_batch_size:
+            self._author_preview_input = inputs.detach().clone()
+
     def train_step(self, data, optim_wrapper):
         if not self.strict:
             return super().train_step(data, optim_wrapper)
@@ -347,13 +380,22 @@ class GanomalyDetector(ReconstructionADModel):
         data = self.data_preprocessor(data, True)
         inputs = self._prepare_inputs(data['inputs'])
 
+        if self._author_preview_interval is not None:
+            self._record_author_batch(inputs)
+
         generator_optim = optim_wrapper['generator']
         discriminator_optim = optim_wrapper['discriminator']
 
         generator_optim.zero_grad()
         discriminator_optim.zero_grad()
 
-        losses = self._loss_components(inputs)
+        padded = _pad_nextpow2(inputs)
+        fake, latent_i, latent_o = self.generator(padded)
+        pred_real, _ = self.discriminator(padded)
+        pred_fake, _ = self.discriminator(fake.detach())
+        _, feat_real = self.discriminator(padded)
+        _, feat_fake = self.discriminator(fake)
+        losses = self._generator_loss(latent_i, latent_o, padded, fake, feat_real, feat_fake)
         scaled_g_loss = generator_optim.scale_loss(losses['loss_g'])
         generator_optim.backward(scaled_g_loss, retain_graph=True)
 
@@ -362,8 +404,7 @@ class GanomalyDetector(ReconstructionADModel):
             generator_optim.zero_grad()
 
         discriminator_optim.zero_grad()
-        pred_fake_detach, _ = self.discriminator(losses['fake'].detach())
-        loss_d = self._discriminator_loss(losses['pred_real'], pred_fake_detach)
+        loss_d = self._discriminator_loss(pred_real, pred_fake)
         scaled_d_loss = discriminator_optim.scale_loss(loss_d)
         discriminator_optim.backward(scaled_d_loss)
 
@@ -372,6 +413,11 @@ class GanomalyDetector(ReconstructionADModel):
             discriminator_optim.zero_grad()
             if float(loss_d.detach().item()) < 1e-5:
                 self.discriminator.apply(_weights_init)
+
+        if self._author_preview_interval is not None and self._author_total_steps % self._author_preview_interval == 0:
+            # The author renders a fixed batch after the optimizer updates.
+            with torch.no_grad():
+                self.generator(_pad_nextpow2(self._author_preview_input))
 
         outputs = {
             'loss_g': losses['loss_g'].detach(),
@@ -382,6 +428,32 @@ class GanomalyDetector(ReconstructionADModel):
         }
         outputs['loss'] = outputs['loss_g'] + outputs['loss_d']
         return outputs
+
+    def _author_eval_step(self, data, track_preview: bool):
+
+        norms = [(layer, layer.training) for layer in self.generator.modules()
+                 if isinstance(layer, nn.BatchNorm2d)]
+        try:
+            for layer, _ in norms:
+                layer.train()
+            if not track_preview or self._author_preview_interval is None:
+                return super().val_step(data)
+            data = self.data_preprocessor(data, training=False)
+            self._record_author_batch(self._prepare_inputs(data['inputs']))
+            return self._run_forward(data, mode='predict')
+        finally:
+            for layer, training in norms:
+                layer.train(training)
+
+    def val_step(self, data):
+        if self.author_batchnorm_eval:
+            return self._author_eval_step(data, track_preview=True)
+        return super().val_step(data)
+
+    def test_step(self, data):
+        if self.author_batchnorm_eval:
+            return self._author_eval_step(data, track_preview=False)
+        return super().test_step(data)
 
     def forward(self, inputs, data_samples=None, mode='tensor'):
         inputs = self._prepare_inputs(inputs)

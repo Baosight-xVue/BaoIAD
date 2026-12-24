@@ -37,8 +37,33 @@ def test_ganomaly_strict_config_uses_image_only_metrics():
     metric_cfg = cfg.test_evaluator['metrics'][0]
     assert metric_cfg['type'] == 'AnomalyDetectionMetric'
     assert metric_cfg['metrics'] == ['image_auroc', 'image_f1max', 'image_ap', 'image_fpr@95tpr']
-    assert metric_cfg['normalize_image_scores'] is True
+    assert metric_cfg['normalize_image_scores'] == 'torch_float32'
     assert 'pixel_auroc' not in metric_cfg['metrics']
     assert 'type' not in cfg.test_evaluator
     assert cfg.optim_wrapper['constructor'] == 'GanomalyOptimWrapperConstructor'
     assert cfg.default_hooks['checkpoint']['save_best'] == 'ad/image_auroc'
+
+
+def test_ganomaly_author_checkpoint_rejects_zero_and_ties():
+    from baoiad.engine.hooks.ganomaly_author_hook import GanomalyAuthorCheckpointHook
+
+    hook = GanomalyAuthorCheckpointHook(save_best='ad/image_auroc', rule='greater')
+    best = hook.init_value_map['greater']
+    assert best == 0.0
+    should_save = hook.is_better_than['ad/image_auroc']
+    assert not should_save(0.0, best)
+    assert should_save(0.1, best)
+    assert not should_save(0.1, 0.1)
+
+
+def test_ganomaly_author_checkpoint_serializes_eta_as_float():
+    import numpy as np
+
+    from baoiad.engine.hooks.ganomaly_author_hook import GanomalyAuthorCheckpointHook
+
+    hook = GanomalyAuthorCheckpointHook(save_best='ad/image_auroc', rule='greater')
+    runtime_info = {'eta': np.float64(1.5), 'iter': 4}
+    checkpoint = {'message_hub': {'runtime_info': runtime_info}}
+    hook.before_save_checkpoint(None, checkpoint)
+    assert runtime_info == {'eta': 1.5, 'iter': 4}
+    assert type(runtime_info['eta']) is float
