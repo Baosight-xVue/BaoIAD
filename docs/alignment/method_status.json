@@ -2,8 +2,7 @@
   "schema_version": 1,
   "inventory_ref": "baoiad/method_inventory.py",
   "assessed_on": "2026-07-15",
-  "assessed_base": "upstream/master@e93614a01204c441fc85511765879ae031a360bb",
-  "scope_note": "This manifest freezes the structural 37-method public scope without claiming uniform runtime availability, validation depth, or redistribution clearance.",
+  "scope_note": "Historical assessment of the 37 core benchmark configurations. For version 1.2.0 see results/reproduction.csv and results/deployment.csv.",
   "state_definitions": {
     "historical_evidence": "The repository contains an implementation narrative, but the referenced raw validation artifacts are not distributed and the claim is not independently verifiable from a public clone.",
     "partial": "The alignment narrative itself records incomplete coverage, a missing fresh rerun, proxy-only evidence, a missing source/checkpoint, or a restricted evaluation path."

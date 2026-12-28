@@ -12,4 +12,4 @@ python examples/aa_clip/compare.py
 python examples/aa_clip/compare.py --candidate your_prediction.npy
 ```
 
-有像素超差时命令返回 1。图 2 的另一个实验把分割头固定在 CPU 上，逐步替换输入。四次实验记录的超差像素数为 206、25、170、0。操作数来源与原始记录摘要见 [case.json](case.json)。这里的脚本只重新计算两张随附热图的像素差；这张样本的结果不能给出整个 Bottle 类别的通过率。
+有像素超差时命令返回 1。另一组对照实验把分割头固定在 CPU 上，逐步替换输入。四次实验记录的超差像素数为 206、25、170、0。操作数来源与原始记录摘要见 [case.json](case.json)。这里的脚本只重新计算两张随附热图的像素差；这张样本的结果不能给出整个 Bottle 类别的通过率。

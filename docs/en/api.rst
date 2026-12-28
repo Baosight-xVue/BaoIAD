@@ -87,7 +87,7 @@ All detectors inherit from :class:`~baoiad.models.base_ad_model.BaseADModel`.
 Detectors (``baoiad.models.detectors``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-37 detector implementations spanning 9 families. Key examples:
+The core inventory covers 37 methods in nine families. Key examples:
 
 .. list-table::
    :header-rows: 1

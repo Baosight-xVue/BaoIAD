@@ -2,7 +2,7 @@
 
 ## What is BaoIAD?
 
-BaoIAD is an industrial anomaly detection (IAD) benchmark toolbox built on MMEngine. Its repository inventory contains **37 method integrations** across **9 families**, with configuration entry points for multiple datasets. Runtime prerequisites and validation depth vary by method; consult the method-status manifest instead of assuming uniform reproducibility.
+BaoIAD is an MMEngine toolbox for industrial anomaly detection. BaoIAD 1.2.0 provides 37 core methods and 14 optional adapters. The deployment catalog covers all 51 methods. The paper evaluates 49, excluding DFM and VLM-AD.
 
 The method inventory lives in [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py). The 9 method families are:
 
@@ -26,11 +26,11 @@ Use reference-oriented configs when investigating method-specific settings, and 
 
 ## How many methods are included?
 
-**37 methods**. See the full list in [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py). Each entry has a slug, display name, family, config paths, and links to its config README and provenance record.
+Use `baoiad capabilities` to list all 51 entries. The [core benchmark](../../../baoiad/method_inventory.py) includes 37 methods. See the [optional adapters](../../anomalib14.md) for 14 more. The [paper results](../../../results/README.md) distinguish evaluation from same-state verification.
 
 ## What is alignment evidence?
 
-Each method has a provenance and reproducibility record in [`docs/alignment/`](../../alignment/) that documents the public source, implementation differences, runtime state, and known limitations.
+Each core method has a provenance and reproducibility record in [`docs/alignment/`](../../alignment/) that documents the public source, implementation differences, runtime state, and known limitations.
 
 - **Public source**: the paper and implementation source recorded by the release inventory
 - **Implementation differences**: the repository adapters or deviations known at release time
@@ -42,22 +42,21 @@ See [`docs/alignment/README.md`](../../alignment/README.md) for the full table o
 ## What does `--methods all` mean?
 
 ```bash
-python tools/benchmark.py --data_root data/mvtec_ad --methods all
+python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --methods all
 ```
 
 This selects all 37 method slugs from `baoiad/method_inventory.py` and runs each one against the requested dataset categories. You can also pass specific slugs:
 
 ```bash
-python tools/benchmark.py --data_root data/mvtec_ad --methods patchcore rd efficientad --categories all
+python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --methods patchcore rd efficientad --categories all
 ```
 
 ## How do I run on a single category?
 
-Use `--cfg-options` to override the category, or use a specific config file that targets one category:
+Select the method and category explicitly. For example, to run PatchCore on Bottle with the reference protocol:
 
 ```bash
-python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
-    --cfg-options train_dataloader.dataset.categories='[bottle]'
+python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --methods patchcore --categories bottle
 ```
 
 ## How do I choose between MVTec and VisA configs?
@@ -83,15 +82,15 @@ Point your data root to the appropriate dataset via `BAOIAD_DATA_ROOT` or `--cfg
 
 3. Run the benchmark for specific methods:
    ```bash
-   python tools/benchmark.py --data_root data/mvtec_ad --methods patchcore rd --categories all
+   python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --methods patchcore rd --categories all
    ```
 
 4. Or run all 37 methods:
    ```bash
-   python tools/benchmark.py --data_root data/mvtec_ad --methods all --categories all
+   python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --methods all --categories all
    ```
 
-Results will be saved under the `runs/` directory by default.
+The default output is `results/benchmark.json`.
 
 ## How do I run the speed benchmark?
 

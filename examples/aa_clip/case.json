@@ -11,7 +11,7 @@
   "atol": 1e-06,
   "rtol": 1e-05,
   "comparison_rule": "abs(candidate - native_reference) > atol + rtol * abs(native_reference)",
-  "figure_2a": {
+  "map_comparison": {
     "source_arrays": [
       "two-slot-tail-boundaries.npz:output_1[0]",
       "native-prehead.npz:native_maps[0]"
@@ -22,7 +22,7 @@
       "max_abs": 9.918212890625e-05
     }
   },
-  "figure_2b": {
+  "fixed_head_comparison": {
     "fixed_head": "CPU",
     "comparison": "first row of the four recorded operand substitutions",
     "operand_key_legend": "In <source>_head_<source>_prompt, the first source supplies visual features to the fixed CPU segmentation head. The second source supplies the text prompt tensor. Native and deployed identify the source of each input.",

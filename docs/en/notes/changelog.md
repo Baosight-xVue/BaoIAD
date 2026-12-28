@@ -2,21 +2,11 @@
 
 ## v1.2.0
 
-Includes the standard and exact PatchCore ONNX export paths, custom operator sources, network component export and sample-level checks.
+BaoIAD 1.2.0 provides 37 core methods and 14 optional adapters. The deployment catalog covers all 51 methods. The paper evaluates 49, excluding DFM and VLM-AD. The release includes component export in six formats, the PatchCore ONNX exact mode, custom operator sources and [verification tables](../../../results/README.md).
 
-## v1.1.0 — Unreleased
+## v1.1.0 development series
 
-This release candidate prepares BaoIAD for its public organization release.
-The release date, source commit, and version-specific Zenodo DOI will be added
-only after the final v1.1.0 archive is published. Until then, citation metadata
-uses the verified Zenodo concept DOI for all BaoIAD versions.
-
-The historical Git tag `v1.0.0` peels to commit
-`697fc4304cc76876d397067e2706ed771f62e708`, whose package metadata reports
-version `0.1.0`. Version `1.1.0` therefore records the first organization
-release without rewriting or reusing that historical package identity. The
-machine-readable [v1.0.0 compatibility contract](../../alignment/v1_0_0_compatibility.json)
-locks the retained paths and CLI surface and documents intentional migrations.
+The original v1.0.0 tag reports package version 0.1.0. See the [compatibility notes](../../alignment/v1_0_0_compatibility.json) for retained paths and CLI changes.
 
 ### Compatibility and migration
 

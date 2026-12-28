@@ -1,6 +1,6 @@
 # Base AD Model Architecture
 
-All anomaly detection models in BaoIAD inherit from `BaseADModel` (in `baoiad/models/base_ad_model.py`), which itself extends `mmengine.model.BaseModel`. The class hierarchy follows the **backbone → neck → head** decomposition pattern adapted from mmdetection.
+Many core anomaly detection models in BaoIAD inherit from `BaseADModel` (in `baoiad/models/base_ad_model.py`), which itself extends `mmengine.model.BaseModel`. The class hierarchy follows the **backbone → neck → head** decomposition pattern adapted from mmdetection.
 
 ## Class Hierarchy
 

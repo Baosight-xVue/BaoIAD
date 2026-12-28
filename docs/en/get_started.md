@@ -53,7 +53,7 @@ python tools/check_method_inventory.py
 
 `check_install.py` reports the BaoIAD, Python, PyTorch, MMEngine, and MMCV versions; resolves the configured data root and cache directories; and reports which optional dependency groups are available. Missing optional groups are informational and do not fail a valid core installation.
 
-This is a CPU-only local release gate. It does not download models, inspect dataset contents, load checkpoints, start training, query CUDA/MPS, or perform GPU computation. A successful result therefore does **not** constitute GPU validation. Run an independent GPU smoke gate on the intended CUDA/PyTorch/MMCV stack with the selected method, assets, and dataset before claiming GPU support.
+This is a CPU-only installation check. It does not download models, inspect dataset contents, load checkpoints, start training, query CUDA/MPS, or perform GPU computation. A successful result therefore does **not** constitute GPU validation. Run an independent GPU smoke gate on the intended CUDA/PyTorch/MMCV stack with the selected method, assets, and dataset before claiming GPU support.
 
 Use `python tools/check_install.py --offline` to enable BaoIAD and supported model-hub offline environment variables for the self-check process. The self-check is network-free even without that flag. The same `--offline` option on `train.py`, `test.py`, and `benchmark.py` blocks supported download paths and requires all datasets and artifacts to be available locally.
 

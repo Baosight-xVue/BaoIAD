@@ -1,5 +1,17 @@
-# BaoIAD 仓库指南
+# 常见问题
 
-BaoIAD 是一个以源码形式分发的工业异常检测基准代码仓库。仓库本地方法清单位于 [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py)，`python tools/benchmark.py --methods all` 会选择这 37 个方法 slug。数据集、权重和可选依赖需单独获取。
+## 为什么方法数量不同？
 
-方法细节见 [`configs/`](../../../configs/) 下的配置 README；实现溯源与可复现性记录见 [`docs/alignment/`](../../alignment/)。
+BaoIAD 1.2.0 提供 37 种基础方法和 14 种可选适配方法。部署目录涵盖全部 51 种方法，论文评估其中 49 种，未包含 DFM 和 VLM-AD。 `baoiad capabilities` 列出候选部署组件。`tools/benchmark.py` 的 `--methods all` 只选择[基础清单](../../../baoiad/method_inventory.py)中的 37 种方法。
+
+## 如何选择配置？
+
+`_strict` 表示配置以参考实现为目标。比较两个实现时，还需核对训练设置、预训练权重、索引、输入图像与评分流程。配置入口见[模型库](../model_zoo.md)。
+
+## 怎样核对部署结果？
+
+[部署指南](../user_guides/deployment.md) 介绍核验命令。结果表中的逐位一致要求形状、类型和字节均相同。容差通过允许指定范围内的浮点差异。
+
+## 如何复查实验？
+
+[结果目录](../../../results/README.md) 列出两张表的字段和范围。数据集、预训练权重、参考实现以及部分运行时依赖需单独准备。

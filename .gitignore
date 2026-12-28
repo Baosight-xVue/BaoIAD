@@ -62,6 +62,7 @@ docs/**/_build/
 *.onnx
 *.log
 *.pid
+*.bak
 
 # Local frozen upstream references
 /.refs/

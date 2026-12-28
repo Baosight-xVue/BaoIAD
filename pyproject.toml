@@ -11,9 +11,9 @@ license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE.anomalib14"]
 authors = [
     {name = "Chenjie Xu"},
+    {name = "Bing Hu"},
     {name = "Yang Zhang"},
     {name = "Tianyun Hu"},
-    {name = "Bing Hu"},
 ]
 requires-python = ">=3.10"
 classifiers = [

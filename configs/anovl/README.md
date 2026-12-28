@@ -60,6 +60,6 @@ PRO sweep over 200 steps with FPR strictly below 0.30. Outputs use the
 
 ### Alignment note
 
-This method is part of the repo-local BaoIAD inventory under the **Vision-language / foundation** family. The [implementation provenance and reproducibility record](../../docs/alignment/anovl.md) is indexed by the [public method-status manifest](../../docs/alignment/method_status.json). Its manifest validation state is **historical evidence**. Referenced raw evidence is not distributed with this repository. The result tables above are historical repository summaries, not a unified public ranking, and should be interpreted according to that manifest state.
+[Core benchmark notes](../../docs/alignment/anovl.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
 
 <!-- BaoIAD repo-local evidence: end -->

@@ -2,7 +2,7 @@ BaoIAD documentation
 ====================
 
 BaoIAD is a source-distributed industrial anomaly detection benchmark toolbox.
-The repository inventory contains 37 method integrations grouped into 9 families; external datasets, pretrained artifacts, and optional dependencies are obtained separately.
+BaoIAD 1.2.0 provides 37 core methods and 14 optional adapters. The deployment catalog covers all 51 methods. The paper evaluates 49, excluding DFM and VLM-AD.
 
 .. toctree::
    :maxdepth: 1

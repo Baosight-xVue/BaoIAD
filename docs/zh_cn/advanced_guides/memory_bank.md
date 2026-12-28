@@ -1,5 +1,5 @@
-# BaoIAD 仓库指南
+# 特征库与统计拟合
 
-BaoIAD 是一个以源码形式分发的工业异常检测基准代码仓库。仓库本地方法清单位于 [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py)，`python tools/benchmark.py --methods all` 会选择这 37 个方法 slug。数据集、权重和可选依赖需单独获取。
+PatchCore 收集正常图像的特征并选取代表样本。PaDiM 在不同空间位置估计特征分布。重新加载模型时，应恢复拟合所得的状态；重新抽样可能改变最近邻和异常分数。
 
-方法细节见 [`configs/`](../../../configs/) 下的配置 README；实现溯源与可复现性记录见 [`docs/alignment/`](../../alignment/)。
+[英文接口与示例](../../en/advanced_guides/memory_bank.md)

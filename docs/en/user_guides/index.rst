@@ -9,6 +9,7 @@ User Guides
    inference.md
    visualization.md
    benchmark.md
+   deployment.md
    speed_benchmark.md
    evaluate_results.md
    config.md

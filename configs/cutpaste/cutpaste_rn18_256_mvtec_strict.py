@@ -9,7 +9,7 @@
 #   6. freeze_resnet=20
 #   7. test_epochs=10
 #
-# Key alignment fix (checklist item 25):
+# Backbone freezing and update schedule:
 #   Official run_training.py uses SGD(model.parameters(), ...) which includes
 #   backbone params in optimizer from step 0. The freeze mechanism only sets
 #   requires_grad=False to block gradients until iter 20, but params remain

@@ -6,11 +6,11 @@ authors:
   - given-names: Chenjie
     family-names: Xu
     orcid: "https://orcid.org/0009-0006-8268-7732"
+  - given-names: Bing
+    family-names: Hu
   - given-names: Yang
     family-names: Zhang
   - given-names: Tianyun
-    family-names: Hu
-  - given-names: Bing
     family-names: Hu
 license: Apache-2.0
 version: "1.2.0"

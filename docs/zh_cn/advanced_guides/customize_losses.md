@@ -1,5 +1,5 @@
-# BaoIAD 仓库指南
+# 自定义损失函数
 
-BaoIAD 是一个以源码形式分发的工业异常检测基准代码仓库。仓库本地方法清单位于 [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py)，`python tools/benchmark.py --methods all` 会选择这 37 个方法 slug。数据集、权重和可选依赖需单独获取。
+在 `MODELS` 中注册损失模块，并在检测器的损失计算中调用它。训练前检查损失的归约方式、权重和梯度传播范围。例如，教师网络冻结时只应更新学生网络的参数。
 
-方法细节见 [`configs/`](../../../configs/) 下的配置 README；实现溯源与可复现性记录见 [`docs/alignment/`](../../alignment/)。
+[英文接口与示例](../../en/advanced_guides/customize_losses.md)

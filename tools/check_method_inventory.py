@@ -107,21 +107,21 @@ def residual_hits(root: Path = ROOT, paths: tuple[str, ...] | None = None) -> li
         else:
             files.append(p)
     hits: list[Hit] = []
-    skip_parts = {'.git', '.omx', '__pycache__', '.pytest_cache', '_build'}
+    skip_parts = {'.git', '__pycache__', '.pytest_cache', '_build'}
     for file in files:
         rel = file.relative_to(root)
         if skip_parts & set(rel.parts):
             continue
         is_alignment_doc = rel.parts[:2] == ('docs', 'alignment')
-        is_phase1_user_docs = rel.parts[:2] == ('docs', 'en')
+        is_english_guide = rel.parts[:2] == ('docs', 'en')
         try:
             text = file.read_text(encoding='utf-8')
         except UnicodeDecodeError:
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
             terms = ('../baoiad-paper', 'docs/evidence', 'paper-facing') if is_alignment_doc else PUBLIC_FORBIDDEN
-            if is_phase1_user_docs:
-                # Phase 1 English documentation intentionally includes a method-specific
+            if is_english_guide:
+                # The English documentation intentionally includes a method-specific
                 # caveats guide. Keep the public-contract ban on status/caveat inventory
                 # fields, but do not reject user-facing guide prose or toctree entries.
                 terms = tuple(t for t in terms if t != 'caveat')

@@ -1,6 +1,6 @@
 # Model Zoo
 
-BaoIAD exposes 37 repo-local method entries grouped into 9 families. Each method name links to its config README, and each `evidence` link points to the repository-local alignment record. Venue labels follow the current BaoIAD paper bibliography.
+BaoIAD 1.2.0 provides 37 core methods and 14 optional adapters. The deployment catalog covers all 51 methods. The paper evaluates 49, excluding DFM and VLM-AD. The tables below cover the 37 core methods in nine families. See the [adapter guide](../anomalib14.md) for the other 14.
 
 ## Family Overview
 

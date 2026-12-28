@@ -1,11 +1,11 @@
 # RD++ implementation provenance and reproducibility notes
 
-This public summary is derived from the [method status inventory](method_status.json). It records the available repository-local provenance and validation boundary; it is not an assertion that the cited paper results can be independently reproduced from a clean public clone.
+This record describes the core benchmark configuration. See [version 1.2.0 results](../../results/reproduction.csv) for the settings and outputs checked in the paper.
 
-## Release status
+## Core benchmark configuration
 
 - **Validation status:** Historical evidence
-- **Public validation evidence distributed:** No
+- **Raw validation files for the original benchmark:** Not included
 - **Runtime state:** <code>blocked_by_optional_dependency</code> — The canonical implementation imports or requires a project extra that a core installation does not provide.
 - **Method family:** Knowledge distillation
 - **Registry entry:** <code>RDPPDetector</code>
@@ -17,7 +17,7 @@ This public summary is derived from the [method status inventory](method_status.
 - **Source repository:** [https://github.com/tientrandinh/Revisiting-Reverse-Distillation](https://github.com/tientrandinh/Revisiting-Reverse-Distillation)
 - **Source revision:** [7f2ceb7c87e602617b8600e1a498f7ef7f5247d6](https://github.com/tientrandinh/Revisiting-Reverse-Distillation/commit/7f2ceb7c87e602617b8600e1a498f7ef7f5247d6)
 - **Config README:** [configs/rdpp/README.md](../../configs/rdpp/README.md)
-- **Release records:** [method status](method_status.json) · [known exceptions](exceptions.json)
+- **Core inventory:** [method status](method_status.json)
 
 ## Implementation differences
 
@@ -27,5 +27,3 @@ MMEngine integration plus a vendored MIT-licensed simplex-noise helper that stil
 
 - The canonical strict configuration requires the optional geomloss package for the official Sinkhorn SSOT loss and fails closed when it is absent.
 - Referenced raw validation artifacts are not distributed, so the alignment narrative is not independently verifiable from a public clone.
-
-Inventory assessment: <code>2026-07-15</code> against <code>upstream/master@e93614a01204c441fc85511765879ae031a360bb</code>.

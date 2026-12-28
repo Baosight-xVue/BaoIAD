@@ -36,7 +36,7 @@ def main():
     print(f"{case['row_id']}: {outside}/{native.size} pixels outside tolerance, max_abs={max_abs:.12g}")
     if args.candidate is not None:
         return int(outside > 0)
-    expected = case["figure_2a"]["comparison"]
+    expected = case["map_comparison"]["comparison"]
     if (outside, max_abs) != (expected["outside"], expected["max_abs"]):
         raise ValueError("Replay differs from archived comparison")
     print("Reproduced the archived failing comparison.")

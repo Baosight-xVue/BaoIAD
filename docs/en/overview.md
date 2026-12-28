@@ -1,28 +1,18 @@
 # Overview
 
-**BaoIAD** is an MMEngine-based benchmark toolbox for industrial anomaly detection (IAD). Its repository inventory contains 37 method integrations across 9 families and dataset adapters for 10 public datasets. Validation depth, external prerequisites, and redistribution clearance vary by method, so the inventory is not a claim that every method is independently reproduced or directly comparable from a clean clone.
+BaoIAD 1.2.0 provides 37 core methods and 14 optional adapters. The deployment catalog covers all 51 methods. The paper evaluates 49, excluding DFM and VLM-AD.
 
-## What BaoIAD Is
+## Workflow
 
-- A **benchmark-first toolbox**: each method has configuration entry points and a public provenance/reproducibility record under [`docs/alignment/`](../alignment/).
-- A **single-framework integration** of 37 IAD methods — from feature-memory (PatchCore, PaDiM) to vision-language (WinCLIP, AnomalyCLIP) — sharing common repository interfaces where the method permits.
-- A **config-driven** system built on MMEngine: inherit base configs for runtime, datasets, schedules, and backbones; override any field from the command line.
-
-## What BaoIAD Is Not
-
-- Not a general-purpose training library. Configs and code are tuned for the benchmark setting (specific backbones, resolutions, hyperparameters chosen for alignment with original papers).
-- Not a deployment or inference server. The focus is on reproducible training, testing, and evaluation.
-- Not a distribution channel for datasets, pretrained checkpoints, or every optional dependency. Users must obtain external artifacts under their original terms.
-
-## Key Features
+Choose a [configuration](user_guides/config.md) for the method, dataset and training protocol. BaoIAD uses MMEngine to run training or statistical fitting and to restore the inference state. The [deployment guide](user_guides/deployment.md) explains how to compare an exported component and its host-side scoring code with the native model.
 
 ### Benchmark Mode
 
-Run `python tools/benchmark.py --data_root data/mvtec_ad --methods all --categories all` to train and evaluate any subset of methods across all categories. Results are collected into a unified table with image-level and pixel-level metrics.
+Run `python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --methods all --categories all` to train and evaluate any subset of methods across all categories. Results are collected into a unified table with image-level and pixel-level metrics.
 
 ### Alignment Evidence
 
-Every method has a public record under [`docs/alignment/`](../alignment/) that records, where available:
+Each core method has a record under [`docs/alignment/`](../alignment/) that records, where available:
 
 - The original paper / code reference used
 - Config-level hyperparameter provenance
@@ -35,7 +25,7 @@ The machine-readable [method-status manifest](../alignment/method_status.json) i
 
 BaoIAD uses MMEngine's hierarchical config system with `_base_` inheritance. A typical method config is only a `model` definition — everything else (dataset, schedule, runtime) comes from base configs. See [Config System](user_guides/config.md) for details.
 
-## Method Families
+## Core method families
 
 | Family | Methods |
 |--------|---------|
@@ -49,7 +39,7 @@ BaoIAD uses MMEngine's hierarchical config system with `_base_` inheritance. A t
 | Few-shot / registration | RegAD, AnomalyDINO |
 | Hybrid / unified | UniNet |
 
-The full method inventory is in [`baoiad/method_inventory.py`](../../baoiad/method_inventory.py).
+The core benchmark inventory is in [`baoiad/method_inventory.py`](../../baoiad/method_inventory.py).
 
 ## Architecture Overview
 

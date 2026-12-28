@@ -20,7 +20,7 @@ source_variant = "anomalib-0cc8e633-cfm-native-rgb-organized-xyz"
 budget_source = "pinned-anomalib-engine-default-100-epochs-cfm-readme-batch1"
 benchmark_result_selector = dict(mode="last")
 protocol_gate = dict(
-    status="READY_AFTER_MACHINE65_REAL_DATA_ADMISSION_RECEIPT",
+    status="READY_AFTER_REAL_DATA_ADMISSION_RECEIPT",
     required_admission_receipt="evidence/cfm-real-data-admission-v2/receipt.json",
     dataset_archive_sha256="5f6a09dfa2c4af94008a43b79d08bf5534e5946497cd816b14c8e783c92d713c",
     official_md5="d8bb2800fbf3ac88e798da6ae10dc819",

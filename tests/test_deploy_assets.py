@@ -87,19 +87,19 @@ def test_explicit_asset_replaces_missing_original_with_relocatable_tree(tmp_path
     (staging / "assets").mkdir(parents=True)
 
     replacements, manifests = _prepare_assets(
-        {"model_path": "/machine65/missing/model"},
+        {"model_path": "/example/missing/model"},
         config,
         staging,
-        explicit={"/machine65/missing/model": "local-model"},
+        explicit={"/example/missing/model": "local-model"},
         invocation_root=invocation,
     )
 
-    relative = replacements["/machine65/missing/model"]
+    relative = replacements["/example/missing/model"]
     copied = staging / relative
     assert copied.is_dir()
     assert (copied / "model.safetensors").read_bytes() == b"model"
-    assert manifests["/machine65/missing/model"]["bundle_path"] == relative
-    assert set(manifests["/machine65/missing/model"]["files"]) == {
+    assert manifests["/example/missing/model"]["bundle_path"] == relative
+    assert set(manifests["/example/missing/model"]["files"]) == {
         "model.safetensors",
         "tokenizer.json",
     }
@@ -216,7 +216,7 @@ def test_export_uses_explicit_missing_directory_before_native_build(
     _, config, invocation = _project(tmp_path)
     config.write_text(
         "model=dict(type='ReverseDistillation', "
-        "model_path='/machine65/missing/vlm-model')\n"
+        "model_path='/example/missing/vlm-model')\n"
     )
     checkpoint = tmp_path / "trained.pth"
     checkpoint.write_bytes(b"checkpoint")
@@ -234,7 +234,7 @@ def test_export_uses_explicit_missing_directory_before_native_build(
             return cls({
                 "model": {
                     "type": "ReverseDistillation",
-                    "model_path": "/machine65/missing/vlm-model",
+                    "model_path": "/example/missing/vlm-model",
                 }
             })
 
@@ -284,7 +284,7 @@ def test_export_uses_explicit_missing_directory_before_native_build(
         checkpoint,
         tmp_path / "bundle",
         method="rd",
-        assets={"/machine65/missing/vlm-model": str(local_model)},
+        assets={"/example/missing/vlm-model": str(local_model)},
     )
 
     metadata = json.loads((destination / "bundle.json").read_text())
@@ -295,12 +295,12 @@ def test_export_uses_explicit_missing_directory_before_native_build(
     assert metadata["resolved_pipeline_sha256"] == hashlib.sha256(
         metadata["resolved_pipeline_config"].encode()
     ).hexdigest()
-    manifest = metadata["asset_manifest"]["/machine65/missing/vlm-model"]
+    manifest = metadata["asset_manifest"]["/example/missing/vlm-model"]
     assert Path(observed["model_path"]).parent.name == "assets"
     assert manifest["kind"] == "directory"
     assert set(manifest["files"]) == {"model.safetensors", "tokenizer.json"}
     assert (destination / manifest["bundle_path"] / "tokenizer.json").is_file()
-    assert "/machine65/missing/vlm-model" not in (destination / "config.py").read_text()
+    assert "/example/missing/vlm-model" not in (destination / "config.py").read_text()
 
 
 def test_external_detector_python_configuration_is_portable_and_immutable(tmp_path):

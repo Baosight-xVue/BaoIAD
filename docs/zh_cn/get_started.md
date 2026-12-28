@@ -1,6 +1,6 @@
-# BaoIAD 仓库指南
+# 快速开始
 
-BaoIAD 是一个工业异常检测基准代码仓库。仓库本地方法清单位于 [`baoiad/method_inventory.py`](../../baoiad/method_inventory.py)，`python tools/benchmark.py --methods all` 会选择这 37 个方法 slug。
+BaoIAD 1.2.0 提供 37 种基础方法和 14 种可选适配方法。部署目录涵盖全部 51 种方法，论文评估其中 49 种，未包含 DFM 和 VLM-AD。 `python tools/benchmark.py --methods all` 仅选择基础清单中的方法。
 
 方法细节见 [`configs/`](../../configs/) 下的配置 README；实现溯源与可复现性记录见 [`docs/alignment/`](../alignment/)。
 

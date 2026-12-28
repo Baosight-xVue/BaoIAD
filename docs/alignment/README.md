@@ -1,20 +1,17 @@
 # Implementation provenance and reproducibility notes
 
-This directory contains public, repository-local summaries for the 37 methods in the BaoIAD inventory. Each page is derived from the machine-readable method status inventory and records source provenance, implementation differences, runtime conditions, and known limitations.
-
-Evidence completeness differs by method. These pages do not assert uniform reference parity or independently reproducible benchmark proof. The current inventory marks every method as either **Partially verified** or **Historical evidence**; the exact limitations remain attached to each method.
+These notes cover the 37 methods in the core benchmark. The verification labels describe the original configuration inventory from July 2026. They do not describe the later comparisons in the paper. The two CSV files below list the methods and checks for version 1.2.0.
 
 Public records:
 
 - [Method status inventory](method_status.json)
-- [Known exceptions](exceptions.json)
+- [Reproduction results for version 1.2.0](../../results/reproduction.csv)
+- [Deployment verification for version 1.2.0](../../results/deployment.csv)
 
 Status meanings:
 
 - **Partially verified**: the underlying record identifies incomplete coverage, a missing rerun or source, proxy-only evidence, or another restricted validation path.
 - **Historical evidence**: an implementation narrative exists, but the raw validation artifacts needed for independent verification are not distributed in the public repository.
-
-Inventory assessment: `2026-07-15` against `upstream/master@e93614a01204c441fc85511765879ae031a360bb`.
 
 ## Methods by family
 

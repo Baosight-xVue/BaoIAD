@@ -44,7 +44,7 @@ exclude_patterns = [
     "Thumbs.db",
     ".DS_Store",
     # Superseded legacy tutorials are kept in the repo for compatibility but
-    # are intentionally excluded from the Phase 1 docs IA.
+    # are excluded from the navigation.
     "user_guides/new_model.md",
     "user_guides/new_dataset.md",
 ]

@@ -45,7 +45,7 @@ See [Training and Testing](train_test.md) for detailed usage.
 Unified benchmark runner. Trains and evaluates methods across categories.
 
 ```bash
-python tools/benchmark.py --data_root <path> --methods <names> --categories <cats> [options]
+python tools/benchmark.py --protocol author-reference --data_root <path> --methods <names> --categories <cats> [options]
 ```
 
 | Argument | Type | Default | Description |
@@ -66,19 +66,19 @@ python tools/benchmark.py --data_root <path> --methods <names> --categories <cat
 
 ```bash
 # Run PatchCore and RD on all MVTec AD categories
-python tools/benchmark.py --data_root data/mvtec_ad --categories all --methods patchcore rd
+python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --categories all --methods patchcore rd
 
 # Run all 37 methods on all categories
-python tools/benchmark.py --data_root data/mvtec_ad --categories all --methods all
+python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --categories all --methods all
 
 # Override timeout for heavy methods
-python tools/benchmark.py --data_root data/mvtec_ad --categories all --methods efficientad --timeout 7200
+python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --categories all --methods efficientad --timeout 7200
 
 # CPU-only run
-python tools/benchmark.py --data_root data/mvtec_ad --methods patchcore --device cpu
+python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --methods patchcore --device cpu
 
 # Custom output location
-python tools/benchmark.py --data_root data/mvtec_ad --methods all --output results/my_benchmark.json
+python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --methods all --output results/my_benchmark.json
 ```
 
 ### tools/benchmark_speed.py

@@ -6,21 +6,23 @@ The method inventory is sourced from [`baoiad/method_inventory.py`](../../../bao
 
 ## Quick Start
 
+These examples follow the author protocol. Some configurations use the test split for validation. Use a separate validation split for independent model selection.
+
 ```bash
 # Benchmark PatchCore and RD on all MVTec AD categories
-python tools/benchmark.py \
+python tools/benchmark.py --protocol author-reference \
     --data_root data/mvtec_ad \
     --categories all \
     --methods patchcore rd
 
 # Benchmark all 37 methods on MVTec AD
-CUDA_VISIBLE_DEVICES=0 python tools/benchmark.py \
+CUDA_VISIBLE_DEVICES=0 python tools/benchmark.py --protocol author-reference \
     --data_root data/mvtec_ad \
     --categories all \
     --methods all
 
 # Benchmark a single method on one category
-python tools/benchmark.py \
+python tools/benchmark.py --protocol author-reference \
     --data_root data/mvtec_ad \
     --categories bottle \
     --methods patchcore
@@ -110,7 +112,7 @@ Configs can declare benchmark-specific directives that alter how the benchmark r
 ### Benchmark all methods on MVTec AD
 
 ```bash
-python tools/benchmark.py \
+python tools/benchmark.py --protocol author-reference \
     --data_root data/mvtec_ad \
     --categories all \
     --methods all \
@@ -121,7 +123,7 @@ python tools/benchmark.py \
 ### Benchmark specific methods on VisA
 
 ```bash
-python tools/benchmark.py \
+python tools/benchmark.py --protocol author-reference \
     --data_root data/visa \
     --categories all \
     --methods patchcore rd efficientad \
@@ -131,7 +133,7 @@ python tools/benchmark.py \
 ### Custom config with epoch override
 
 ```bash
-python tools/benchmark.py \
+python tools/benchmark.py --protocol author-reference \
     --data_root data/mvtec_ad \
     --categories all \
     --config configs/patchcore/patchcore_wrn50_256_mvtec_strict.py \
@@ -142,7 +144,7 @@ python tools/benchmark.py \
 ### CPU-only smoke test
 
 ```bash
-python tools/benchmark.py \
+python tools/benchmark.py --protocol author-reference \
     --data_root data/mvtec_ad \
     --categories bottle \
     --methods rd \

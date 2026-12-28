@@ -38,6 +38,6 @@ RegAD performs few-shot anomaly detection by learning spatial registration betwe
 
 ### Alignment note
 
-This method is part of the repo-local BaoIAD inventory under the **Few-shot / registration** family. The [implementation provenance and reproducibility record](../../docs/alignment/regad.md) is indexed by the [public method-status manifest](../../docs/alignment/method_status.json). Its manifest validation state is **partially verified**. Referenced raw evidence is not distributed with this repository. The result tables above are historical repository summaries, not a unified public ranking, and should be interpreted according to that manifest state.
+[Core benchmark notes](../../docs/alignment/regad.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
 
 <!-- BaoIAD repo-local evidence: end -->

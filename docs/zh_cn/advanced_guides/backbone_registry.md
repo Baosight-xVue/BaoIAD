@@ -1,5 +1,5 @@
-# BaoIAD 仓库指南
+# 骨干网络注册
 
-BaoIAD 是一个以源码形式分发的工业异常检测基准代码仓库。仓库本地方法清单位于 [`baoiad/method_inventory.py`](../../../baoiad/method_inventory.py)，`python tools/benchmark.py --methods all` 会选择这 37 个方法 slug。数据集、权重和可选依赖需单独获取。
+在 `baoiad.registry.MODELS` 中注册骨干网络，通过 `MODELS.build(cfg)` 构建实例。`TIMMBackbone` 和 `FeatureExtractor` 可返回多层特征。更换骨干网络时需同时核对权重来源、输出层、通道数及输入归一化。
 
-方法细节见 [`configs/`](../../../configs/) 下的配置 README；实现溯源与可复现性记录见 [`docs/alignment/`](../../alignment/)。
+[英文接口与示例](../../en/advanced_guides/backbone_registry.md)

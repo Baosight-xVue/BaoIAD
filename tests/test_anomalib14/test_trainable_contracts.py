@@ -1,7 +1,7 @@
 """Contract tests for the trainable Anomalib14 Bao adapters.
 
 These unit tests isolate the Bao lifecycle from heavyweight pretrained models.
-The integration lane separately runs the pinned real Anomalib cores on Machine65.
+Integration tests require the pinned Anomalib implementation and pretrained weights.
 """
 
 from __future__ import annotations
