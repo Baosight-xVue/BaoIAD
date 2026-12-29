@@ -23,7 +23,7 @@ BaoIAD requires PyTorch >= 2.0 and uses `mmcv-lite>=2.0` in the core installatio
 pip install -e ".[vl]"
 ```
 
-This installs `open_clip_torch`. Alternatively: `pip install open_clip_torch`.
+This installs `open_clip_torch`. Alternatively: `pip install open_clip_torch==2.24.0`.
 
 ## Missing `FrEIA` errors (normalizing flow methods)
 

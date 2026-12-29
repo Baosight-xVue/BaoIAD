@@ -61,7 +61,7 @@ dev = [
     "tomli>=2.0; python_version < '3.11'",
 ]
 flow = ["FrEIA>=0.2", "networkx", "mpmath", "scikit-image"]
-vl = ["open_clip_torch"]
+vl = ["open_clip_torch==2.24.0"]
 saa = ["groundingdino-py==0.4.0", "segment-anything==1.0"]
 geomloss = ["geomloss"]
 glass = ["pandas", "openpyxl"]

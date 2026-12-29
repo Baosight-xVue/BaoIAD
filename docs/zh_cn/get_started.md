@@ -20,7 +20,7 @@ pip install -e .
 
 ```bash
 pip install -e ".[flow]"          # FrEIA 等归一化流依赖
-pip install -e ".[vl]"            # open_clip_torch
+pip install -e ".[vl]"            # open_clip_torch==2.24.0
 pip install -e ".[saa]"           # groundingdino、segment-anything
 pip install -e ".[geomloss]"      # 最优传输损失
 pip install -e ".[glass]"         # pandas、openpyxl

@@ -31,7 +31,7 @@ pip install -e ".[all]"
 
 # Or install only what you need:
 pip install -e ".[flow]"        # FrEIA (normalizing flow methods: FastFlow, CFlow, ...)
-pip install -e ".[vl]"          # open_clip_torch (vision-language methods: WinCLIP, ...)
+pip install -e ".[vl]"          # open_clip_torch==2.24.0 (vision-language methods: WinCLIP, ...)
 pip install -e ".[saa]"         # groundingdino, segment-anything (SAA+)
 pip install -e ".[faiss-cpu]"   # faiss-cpu (fast nearest-neighbor search)
 pip install -e ".[geomloss]"    # geomloss (optimal transport losses)

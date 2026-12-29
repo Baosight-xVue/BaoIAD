@@ -1,0 +1,11 @@
+# X2Paddle 1.6 imports onnx.mapping and pkg_resources.
+onnx==1.17.0
+onnxruntime==1.32.0
+onnxscript==0.7.2
+openvino==2026.5.1
+coremltools==9.0
+paddlepaddle==3.3.1
+x2paddle==1.6.0
+setuptools<81
+requests
+six

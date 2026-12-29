@@ -28,7 +28,7 @@ pip install FrEIA
 Requires the [open_clip](https://github.com/mlfoundations/open_clip) library for CLIP model loading.
 
 ```bash
-pip install open_clip_torch
+pip install open_clip_torch==2.24.0
 ```
 
 | Method | Slug |
