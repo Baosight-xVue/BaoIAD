@@ -255,7 +255,7 @@ class ReverseDistillation(KnowledgeDistillationADModel):
     Anomaly score: cosine distance between teacher and student features.
     """
 
-    def __init__(self, backbone='wide_resnet50_2', loss=dict(type='CosineDistanceLoss'),
+    def __init__(self, backbone='wide_resnet50_2', loss=None,
                  ocbe_width_per_group=LEGACY_BAOIAD_OCBE_WIDTH,
                  smooth_sigma=4.0, smooth_kernel_size=None,
                  anomaly_map_mode='add', smoothing_backend='scipy',
@@ -323,7 +323,7 @@ class ReverseDistillation(KnowledgeDistillationADModel):
             width_per_group=self.ocbe_width_per_group,
         )
         self.student = StudentDecoder(DeBottleneck, layers=(3, 4, 6), width_per_group=128)
-        self.loss_fn = MODELS.build(loss)
+        self.loss_fn = MODELS.build(dict(type='CosineDistanceLoss') if loss is None else loss)
 
     def load_state_dict(self, state_dict, strict=True, assign=False):
         """Load only checkpoints whose OCBE width matches this model.

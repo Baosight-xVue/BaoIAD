@@ -78,29 +78,41 @@ def capture(native, trace=None):
     """Preserve zero-rank predictions and enable original-batch instrumentation."""
     if hasattr(native, "_validation_observer"):
         raise RuntimeError("A validation is already using this native model.")
+    from baoiad.models.predict_utils import preserve_score_dtype
     native._validation_observer = trace
+    token = preserve_score_dtype.set(True)
     try:
         yield
     finally:
+        preserve_score_dtype.reset(token)
         del native._validation_observer
 
 
-def strict_pair(reference, candidate, source, *, fields, required, batch_size, reference_batch_size):
+def validation_inputs(source, *, allow_repeats=False):
+    from .native import _expand_sources
+
+    records = _expand_sources(source)
+    paths = [fspath(row["img_path"]) if row.get("img_path") is not None else f"array:{i}"
+             for i, row in enumerate(records)]
+    ids = [row.get("input_id", path) for row, path in zip(records, paths)]
+    if not ids or any(not isinstance(key, str) or not key.strip() for key in ids) or len(ids) != len(set(ids)):
+        raise ValueError("A nonempty sequence of unique input IDs is required.")
+    if len(set(paths)) != len(paths) and not allow_repeats:
+        raise ValueError("Repeated images require --allow-repeats and unique visit IDs.")
+    return records, ids, len(set(paths))
+
+
+def strict_pair(reference, candidate, source, *, fields, required, batch_size, reference_batch_size,
+                allow_repeats=False):
     """Verify the provided source list. Dataset completeness is checked separately."""
     from .bundle import source_identity
     from .cli import _validate_validation_pair
-    from .native import _expand_sources
-
     _validate_validation_pair(reference, candidate)
-    if candidate.metadata["format"] not in {"torchscript", "onnx", "openvino", "paddle", "coreml", "tensorrt"}:
+    if candidate.metadata["format"] not in {"torchscript", "onnx", "openvino", "paddle", "coreml", "coreai", "tensorrt"}:
         raise ValueError("Strict validation requires a deployed candidate.")
     if reference.native.model is candidate.native.model:
         raise ValueError("Independent model instances are required.")
-    records = _expand_sources(source)
-    ids = [fspath(row["img_path"]) if row.get("img_path") is not None else f"array:{i}"
-           for i, row in enumerate(records)]
-    if not ids or not all(ids) or len(ids) != len(set(ids)):
-        raise ValueError("A nonempty sequence of unique input IDs is required.")
+    records, ids, _ = validation_inputs(source, allow_repeats=allow_repeats)
     fields = tuple(fields)
     if not fields:
         raise ValueError("Specify the expected prediction fields.")

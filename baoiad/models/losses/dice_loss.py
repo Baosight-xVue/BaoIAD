@@ -4,7 +4,6 @@ Shared implementation used by multiple detectors (AdaCLIP, AA-CLIP).
 """
 
 import torch
-import torch.nn as nn
 from mmengine.model import BaseModule
 
 from baoiad.registry import MODELS

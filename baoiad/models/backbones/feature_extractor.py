@@ -4,7 +4,6 @@ Registered as 'FeatureExtractor' in MODELS registry for mmdetection-style
 config-driven backbone construction via ``MODELS.build(cfg)``.
 """
 
-import torch
 import torch.nn as nn
 from mmengine.model import BaseModule
 from baoiad.registry import MODELS

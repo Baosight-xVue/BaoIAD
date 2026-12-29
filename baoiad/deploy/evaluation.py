@@ -105,8 +105,10 @@ def _benchmark_bundle(bundle, source, *, warmup: int = 3, runs: int = 10,
             raise ValueError('Benchmark sample identity or order changed between runs.')
         identities = current
         samples = len(records)
+    if not samples:
+        raise ValueError("No benchmark samples.")
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if resource else None
-    result = dict(
+    result: dict = dict(
         validation_status='measurement_only', bundle_identity=bundle.identity,
         method=bundle.metadata['method'], format=bundle.metadata['format'], device=device,
         precision=bundle.metadata['precision'], execution_scope=bundle.metadata['execution_scope'],
@@ -157,7 +159,7 @@ def _benchmark_bundle(bundle, source, *, warmup: int = 3, runs: int = 10,
         properties = torch.cuda.get_device_properties(device)
         result['hardware']['cuda_device_uuid'] = str(getattr(properties, 'uuid', 'unavailable'))
         result['hardware']['cuda_total_memory_bytes'] = properties.total_memory
-        result['runtime_environment']['torch_cuda'] = torch.version.cuda
+        result['runtime_environment']['torch_cuda'] = getattr(torch, "version").cuda
         result['runtime_environment']['cudnn'] = torch.backends.cudnn.version()
         result['gpu_memory_scope'] = 'PyTorch allocator only; external backend allocations are excluded'
     return result
@@ -165,7 +167,7 @@ def _benchmark_bundle(bundle, source, *, warmup: int = 3, runs: int = 10,
 
 def compare_predictions(reference: list[dict], candidate: list[dict], *,
                         atol: float = 1e-6, rtol: float = 1e-5,
-                        threshold: float | None = None) -> dict:
+                        threshold: float | None = None, required_fields=()) -> dict:
     """Compare candidate outputs against native/reference outputs.
 
     Relative tolerance is anchored to the reference value:
@@ -176,21 +178,31 @@ def compare_predictions(reference: list[dict], candidate: list[dict], *,
         raise ValueError('Comparison tolerances must be finite and nonnegative.')
     if len(reference) != len(candidate) or not reference:
         raise ValueError('Comparison requires the same nonempty sample list.')
+    required = set(required_fields)
+    seen = set()
     fields = {}
     rows = []
     for index, (original, converted) in enumerate(zip(reference, candidate)):
         identity = original.get('input_id', original.get('image', original.get('img_path', str(index))))
         other = converted.get('input_id', converted.get('image', converted.get('img_path', str(index))))
+        if not isinstance(identity, str) or not identity.strip() or identity in seen:
+            raise ValueError(f'Invalid or duplicate sample identity at {index}.')
+        seen.add(identity)
         if identity != other:
             raise ValueError(f'Sample order or identity differs at {index}.')
         names = _prediction_fields(original)
-        if names != _prediction_fields(converted) or not names:
+        if names != _prediction_fields(converted) or not names or not required.issubset(names):
             raise ValueError(f'Prediction field coverage differs for {identity}.')
         checks = {}
         for name in sorted(names):
             a, b = np.asarray(original[name]), np.asarray(converted[name])
             shape_equal = a.shape == b.shape
             numeric = a.dtype.kind in 'biufc' and b.dtype.kind in 'biufc'
+            if not a.size or not b.size or (not numeric and name != 'explanation'):
+                raise ValueError(f'Empty or invalid prediction {name} for {identity}.')
+            if name == 'explanation' and not all(isinstance(x, str) and x.strip()
+                                                 for x in (original[name], converted[name])):
+                raise ValueError('Expected nonempty explanation text.')
             finite = bool(np.isfinite(a).all() and np.isfinite(b).all()) if numeric else True
             exact = bool(shape_equal and finite and a.dtype == b.dtype and np.array_equal(a, b))
             bitwise = bool(exact and not a.dtype.hasobject and a.tobytes() == b.tobytes())
@@ -242,7 +254,7 @@ def compare_predictions(reference: list[dict], candidate: list[dict], *,
                                 finite=finite, bitwise=bitwise, max_relative=max_relative,
                                 first_outside=first_outside, zero_reference_mismatches=zero_reference_mismatches,
                                 reference_dtype=str(a.dtype), candidate_dtype=str(b.dtype), max_abs=delta)
-        record = dict(image=str(identity), fields=checks)
+        record: dict = dict(image=str(identity), fields=checks)
         if threshold is not None:
             if not np.isfinite(threshold) or 'pred_score' not in names:
                 raise ValueError('Alarm comparison needs a finite threshold and native pred_score.')

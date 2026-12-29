@@ -105,7 +105,7 @@ class CustomMethodDemoWriter(BaseMetric):
         """Collect only the fields required for deterministic offline writing."""
         del data_batch
         for sample in data_samples:
-            def get_field(name: str):
+            def get_field(name: str, sample=sample):
                 return sample[name] if isinstance(sample, Mapping) else getattr(sample, name)
 
             anomaly_map = get_field("pred_anomaly_map").detach().cpu().float().numpy().squeeze()

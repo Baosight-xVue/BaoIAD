@@ -47,7 +47,8 @@ def _verify_bound(path: Path, binding: dict) -> Path:
 
 def _load_author_modules(root: Path) -> None:
     global _IMPORTED_ROOT
-    manifest = json.loads(_verify(root / "AUTHOR_SOURCE_MANIFEST.json", _MANIFEST).read_text())
+    from baoiad.deploy.source_manifest import check_manifest
+    manifest = check_manifest(root / "AUTHOR_SOURCE_MANIFEST.json", _MANIFEST)
     if manifest["commit"] != _COMMIT:
         raise ValueError("Unexpected MH-PatchCore source commit.")
     paths = {row["path"]: row for row in manifest["files"] if row["path"].startswith("mhpc/")}

@@ -25,7 +25,7 @@ from baoiad.models.base_ad_model import VisionLanguageADModel
 
 # V-V attention modules reused from AnoVL
 from baoiad.models.detectors.anovl import (
-    VVAttention, VVResidualBlock, LinearLayer,
+    VVAttention as VVAttention, VVResidualBlock, LinearLayer,
 )
 
 logger = logging.getLogger(__name__)

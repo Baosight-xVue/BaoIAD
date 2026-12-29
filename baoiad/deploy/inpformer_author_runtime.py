@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 from functools import partial
 from importlib.util import module_from_spec, spec_from_file_location
-import json
 import math
 from pathlib import Path
 
@@ -30,9 +29,8 @@ _MAP_SIZE = 256
 
 def _verified_source(root: Path) -> None:
     manifest = root / "AUTHOR_SOURCE_MANIFEST.json"
-    if file_sha256(manifest) != _SOURCE_MANIFEST_SHA:
-        raise ValueError("INP-Former source manifest differs from the accepted release.")
-    source = json.loads(manifest.read_bytes())
+    from baoiad.deploy.source_manifest import check_manifest
+    source = check_manifest(manifest, _SOURCE_MANIFEST_SHA)
     if source["commit"] != _SOURCE_COMMIT:
         raise ValueError("INP-Former source revision differs from the accepted release.")
     for entry in source["files"]:

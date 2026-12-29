@@ -13,7 +13,6 @@ import copy
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from collections.abc import Callable
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.models.base_ad_model import BaseADModel
 

@@ -112,13 +112,12 @@ class AnomalyDetectionMetric(BaseMetric):
         """Collect predictions from each batch."""
         for sample in data_samples:
             # Support both BaseDataElement and dict
-            _is_dict = isinstance(sample, dict)
 
             def _get(s, k):
-                return s[k] if _is_dict else getattr(s, k)
+                return s[k] if isinstance(s, dict) else getattr(s, k)
 
             def _has(s, k):
-                return k in s if _is_dict else hasattr(s, k)
+                return k in s if isinstance(s, dict) else hasattr(s, k)
 
             pred_score = float(_get(sample, 'pred_score'))
             result = dict(

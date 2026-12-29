@@ -9,7 +9,6 @@ from __future__ import annotations
 import glob
 import logging
 import math
-import os
 import os.path as osp
 from typing import Optional, Sequence, Tuple
 

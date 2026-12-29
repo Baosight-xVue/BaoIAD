@@ -222,7 +222,7 @@ class Capture(TorchDispatchMode):
             if not opts:
                 break
 
-            def cost(i):
+            def cost(i, a=a):
                 return (
                     len(slots[i]),
                     sum(numel(self.dims[k]) for k in slots[i]),

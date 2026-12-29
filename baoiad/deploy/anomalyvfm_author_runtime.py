@@ -3,7 +3,6 @@
 import ast
 from hashlib import sha256
 from importlib.machinery import ModuleSpec
-from json import loads
 from pathlib import Path
 import sys
 from types import FunctionType, ModuleType, SimpleNamespace
@@ -32,9 +31,8 @@ IMAGE_SIZE, FEATURE_SIDE, MASK_SIZE = 768, 48, 96
 def verified_sources(root: str, manifest: str, identity: str) -> Path:
     root = Path(root).resolve(strict=True)
     manifest = Path(manifest).resolve(strict=True)
-    if file_sha256(manifest) != identity:
-        raise ValueError('AnomalyVFM source manifest drifted.')
-    files = loads(manifest.read_text())['files']
+    from baoiad.deploy.source_manifest import check_manifest
+    files = check_manifest(manifest, identity)["files"]
     members = {file.relative_to(root).as_posix() for file in root.rglob('*')
                if file.is_file() and '__pycache__' not in file.parts and file.suffix != '.pyc'}
     if members != set(files):

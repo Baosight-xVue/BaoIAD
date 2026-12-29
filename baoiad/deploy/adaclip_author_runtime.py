@@ -52,8 +52,8 @@ def require_digest(path: Path, digest: str) -> None:
 
 
 def source_files(manifest_path: Path) -> dict[str, str]:
-    require_digest(manifest_path, SOURCE_SHA)
-    source = json.loads(manifest_path.read_bytes())
+    from baoiad.deploy.source_manifest import check_manifest
+    source = check_manifest(manifest_path, SOURCE_SHA)
     if source["commit"] != COMMIT:
         raise ValueError("AdaCLIP author source pin changed.")
     return {key: BPE_SHA if key == BPE else value["sha256"] for key, value in source["files"].items()}

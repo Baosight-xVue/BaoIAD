@@ -2,7 +2,6 @@
 
 from typing import Dict, List, Optional, Tuple, Union
 
-import torch
 from torch import Tensor
 
 from baoiad.models.base_ad_model import BaseADModel

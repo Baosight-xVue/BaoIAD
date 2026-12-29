@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from importlib import import_module
-import json
 from pathlib import Path
 import sys
 from threading import RLock
@@ -41,8 +40,8 @@ def _verify_file(path: Path, digest: str) -> None:
 
 def validate_author_source(root: Path) -> dict:
     manifest_path = root / AUTHOR_MANIFEST
-    _verify_file(manifest_path, AUTHOR_MANIFEST_SHA256)
-    manifest = json.loads(manifest_path.read_bytes())
+    from baoiad.deploy.source_manifest import check_manifest
+    manifest = check_manifest(manifest_path, AUTHOR_MANIFEST_SHA256)
     if manifest["commit"] != AUTHOR_COMMIT:
         raise ValueError("Unexpected AA-CLIP author revision.")
     for name, row in manifest["code_files"].items():

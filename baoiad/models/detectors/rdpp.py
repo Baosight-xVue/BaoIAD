@@ -421,7 +421,7 @@ class RDPPDetector(KnowledgeDistillationADModel):
     """
 
     def __init__(self, backbone: str = 'wide_resnet50_2',
-                 recon_loss=dict(type='CosineDistanceLoss'),
+                 recon_loss=...,
                  smooth_sigma=4.0, smooth_kernel_size=21,
                  strict: bool = False,
                  proj_loss_weight: float = 0.2,
@@ -448,6 +448,8 @@ class RDPPDetector(KnowledgeDistillationADModel):
         self.proj_layer = MultiProjectionLayer(base=64)
         self.student = StudentDecoder(DeBottleneck, layers=(3, 4, 6), width_per_group=128)
         self.proj_loss = Revisit_RDLoss(allow_mse_fallback=not self.strict)
+        if recon_loss is ...:
+            recon_loss = dict(type='CosineDistanceLoss')
         self.recon_loss = MODELS.build(recon_loss) if recon_loss is not None else None
 
         # Freeze teacher

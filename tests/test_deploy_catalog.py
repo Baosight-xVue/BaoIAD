@@ -190,3 +190,26 @@ def test_graph_boundary_sets_never_mix_ancestors_and_descendants():
                     or component.startswith(other + ".")
                     for other in components[index + 1:]
                 ), (record["slug"], components)
+
+
+def test_public_result_methods_resolve_to_their_configs_and_formats():
+    import csv
+
+    def rows(name):
+        with (REPO_ROOT / "results" / name).open(encoding="utf-8-sig") as stream:
+            return list(csv.DictReader(stream))
+
+    methods = rows("reproduction.csv")
+    deployment = rows("deployment.csv")
+    assert len(methods) == len({m["method_id"] for m in methods}) == 49
+    assert len(deployment) == 294
+    for method in methods:
+        key = method["method_id"]
+        record = get_capabilities(key)
+        assert set(method["config_paths"].split(" | ")) <= set(record["config_paths"])
+        group = [r for r in deployment if r["method_id"] == key]
+        assert {r["format"] for r in group} == {
+            "TorchScript", "ONNX", "OpenVINO", "Core ML", "TensorRT", "PaddlePaddle"
+        }
+        for field in ("category", "sample_list_sha256", "unique_test_images", "checked_outputs"):
+            assert len({r[field] for r in group}) == 1

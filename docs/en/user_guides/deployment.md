@@ -64,19 +64,10 @@ architecture.
 |---|---|---|
 | `full_graph_candidate` | Backbone, learned head, and tensor scoring are candidates for one graph. | RD, DRAEM, FastFlow, STFPM |
 | `mixed_graph_native_scoring` | Neural feature extraction can be converted, while original fitted/statistical scoring remains native. | PatchCore, PaDiM, DFM, FRE-PCA, RAD |
-| `staged_graphs_native_orchestration` | Multiple graph candidates are coordinated by BaoIAD's original runtime logic. | AA-CLIP, AnomalyCLIP, CFM |
-| `native_only` | The general tensor-export path would change the method contract; retain the original runtime. | MuSc, AnoVL, SAA+, VLM-AD |
+| `staged_graphs_native_orchestration` | Multiple graph candidates are coordinated by BaoIAD's original runtime logic. | AA-CLIP, AnomalyCLIP, CFM, MuSc and SAA+ author adapters |
+| `native_only` | The general tensor-export path would change the method contract; retain the original runtime. | AnoVL (generic CLI), VLM-AD |
 
-`native_only` is explicit, not a failed or hidden export.  It is used where a
-static per-image graph cannot preserve the implementation's defining behavior:
-
-- **MuSc** performs transductive scoring over a category-level unlabeled test
-  group.
-- **AnoVL** runs gradient-based test-time adaptation for each prediction.
-- **SAA+** orchestrates GroundingDINO, SAM, saliency features, prompts, boxes,
-  masks, and Python-side selection.
-- **VLM-AD** runs a multimodal generator and response parser and returns a
-  binary label plus explanation rather than a numeric anomaly score/map.
+The MuSc author adapter exports `backbone.visual_graph` and scores the ordered category on the host. The SAA+ author adapter can export `sam.image_encoder`. Legacy configurations retain their original orchestration. AnoVL uses the separate `export_anovl` and `AnoVLAuthorBundle` interfaces in `baoiad.deploy.anovl_author_bundle` to keep test-time adaptation on the CPU. VLM-AD returns a label and an explanation.
 
 ## Execution requirements
 

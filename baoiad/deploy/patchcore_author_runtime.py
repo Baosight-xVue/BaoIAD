@@ -47,7 +47,8 @@ def _verify_file(path: Path, digest: str, expected_bytes: int | None = None) -> 
 def _verified_json(path: Path, digest: str, *alternatives: str) -> dict:
     data = path.read_bytes()
     if sha256(data).hexdigest() not in (digest, *alternatives):
-        raise ValueError(f"Amazon PatchCore manifest differs: {path}")
+        from baoiad.deploy.source_manifest import check_manifest
+        return check_manifest(path, alternatives[0] if alternatives else digest)
     return json.loads(data)
 
 

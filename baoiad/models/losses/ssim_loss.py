@@ -1,6 +1,5 @@
 """SSIM-based loss module."""
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 from mmengine.model import BaseModule
 
@@ -22,7 +21,6 @@ class SSIMLoss(BaseModule):
         self.loss_weight = loss_weight
 
     def _gaussian_window(self, channels, device):
-        from math import exp
         sigma = 1.5
         coords = torch.arange(self.window_size, dtype=torch.float32, device=device) - self.window_size // 2
         g = torch.exp(-(coords ** 2) / (2 * sigma ** 2))

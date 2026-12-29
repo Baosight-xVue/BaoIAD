@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import hashlib
 import importlib.util
-import json
 from pathlib import Path
 import sys
 from threading import RLock
@@ -100,10 +99,8 @@ class RDPPAuthorDeployDetector(BaseModel):
         if not category:
             raise ValueError("RD++ needs the category of its release checkpoint.")
         author_root = Path(source_root).resolve(strict=True)
-        manifest_bytes = Path(source_manifest).read_bytes()
-        if hashlib.sha256(manifest_bytes).hexdigest() != _MANIFEST_SHA256:
-            raise ValueError("RD++ author source manifest changed.")
-        manifest = json.loads(manifest_bytes)
+        from baoiad.deploy.source_manifest import check_manifest
+        manifest = check_manifest(Path(source_manifest), _MANIFEST_SHA256)
         if manifest["commit"] != _COMMIT:
             raise ValueError("RD++ author source revision changed.")
         files = manifest["code_files"]

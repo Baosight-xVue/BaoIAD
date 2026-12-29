@@ -12,7 +12,6 @@ from __future__ import annotations
 import os
 from typing import Dict, List, Optional, Sequence
 
-import cv2
 import numpy as np
 from mmengine.dataset import BaseDataset
 from mmengine.registry import FUNCTIONS

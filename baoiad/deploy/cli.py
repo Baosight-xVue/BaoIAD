@@ -56,10 +56,14 @@ def parser() -> argparse.ArgumentParser:
             child.add_argument('--rtol', type=float, default=1e-5)
             child.add_argument('--require-graph', action='append', default=[], metavar='NAME',
                                help='Require at least one call to this converted component. Repeat for multiple names.')
+            child.add_argument('--reload-only', action='store_true',
+                               help='Compare two native bundles without claiming deployment.')
+            child.add_argument('--allow-repeats', action='store_true',
+                               help='Allow repeated paths with distinct visit IDs.')
             child.add_argument('--require-bitwise', action='store_true',
                                help='Fail unless each declared field and each batch passes strict validation.')
             child.add_argument('--field', action='append', default=[], metavar='PRED_FIELD',
-                               help='Repeat for every required prediction field with --require-bitwise.')
+                               help='Required prediction field. In bitwise mode specify the full set.')
             child.add_argument('--threshold', type=float)
         if command == 'benchmark':
             child.add_argument('--warmup', type=int, default=3)
@@ -216,6 +220,7 @@ def main(argv=None) -> int:
             _save_predictions(records, output, bundle_identity=bundle.identity, input_identity=identity)
             return 0
         from .evaluation import benchmark_bundle, compare_predictions
+        calls = {}
         if args.command == 'benchmark':
             result = benchmark_bundle(bundle, source, warmup=args.warmup, runs=args.runs,
                                       batch_size=args.batch_size, device=args.device,
@@ -227,27 +232,43 @@ def main(argv=None) -> int:
             from .bundle import source_identity
             identity = source_identity(source)
             reference_batch_size = args.reference_batch_size or args.batch_size
+            from .strict import CallTrace, capture, strict_pair, validation_inputs
+            records, ids, unique_count = validation_inputs(source, allow_repeats=args.allow_repeats)
+            calls = getattr(bundle, 'graph_calls', {})
+            required = args.require_graph or list(calls)
+            if args.reload_only:
+                if bundle.metadata['format'] != 'torch' or args.require_graph or args.require_bitwise:
+                    raise ValueError('--reload-only requires two native bundles without graph or strict flags.')
+            elif bundle.metadata['format'] == 'torch' or not calls:
+                raise ValueError('Deployment validation requires a converted graph. Use --reload-only for native copies.')
             checks = {}
             if args.require_bitwise:
-                from .strict import strict_pair
                 original, deployed, checks = strict_pair(
-                    reference, bundle, source, fields=args.field, required=args.require_graph,
-                    batch_size=args.batch_size, reference_batch_size=reference_batch_size)
+                    reference, bundle, records, fields=args.field, required=required,
+                    batch_size=args.batch_size, reference_batch_size=reference_batch_size,
+                    allow_repeats=args.allow_repeats)
             else:
-                if args.field:
-                    raise ValueError('--field requires --require-bitwise.')
-                original = reference.predict(source, batch_size=reference_batch_size)
-                deployed = bundle.predict(source, batch_size=args.batch_size)
+                trace = None if args.reload_only else CallTrace(calls, required)
+                with capture(reference.native):
+                    original = reference.predict(records, batch_size=reference_batch_size)
+                with capture(bundle.native, trace):
+                    deployed = bundle.predict(records, batch_size=args.batch_size)
+                if trace is not None:
+                    checks.update(all_batches_executed=trace.finish(ids), batch_calls=trace.batches)
+            for rows in (original, deployed):
+                if [row.get('input_id') for row in rows] != ids:
+                    raise ValueError('Incomplete or misordered predictions.')
+            expected = set(bundle.metadata.get('prediction_fields', ())).union(args.field)
             result = compare_predictions(original, deployed, atol=args.atol, rtol=args.rtol,
-                                         threshold=args.threshold)
+                                         threshold=args.threshold, required_fields=expected)
             result.update(checks)
             if source_identity(source) != identity:
                 raise ValueError('Validation input content changed during inference.')
-            calls = getattr(bundle, 'graph_calls', {})
-            result.update(backend=bundle.metadata['format'],
+            result.update(backend=bundle.metadata['format'], unique_inputs=unique_count,
+                          validation_mode='reload' if args.reload_only else 'deployment',
                           execution_scope=bundle.metadata.get('execution_scope'),
                           native_remaining_components=bundle.metadata.get('native_remaining_components', []),
-                          **_execution_check(calls, args.require_graph))
+                          **_execution_check(calls, required))
             result.update(reference_identity=reference.identity, candidate_identity=bundle.identity,
                           validation_identity=validation_identity,
                           reference_batch_size=reference_batch_size, candidate_batch_size=args.batch_size,
@@ -258,6 +279,8 @@ def main(argv=None) -> int:
         write_json(output, result)
         if args.command == 'val' and result['missing_required_graphs']:
             print('Missing required graph calls:', ', '.join(result['missing_required_graphs']), file=sys.stderr)
+            return 2
+        if args.command == 'val' and result.get('all_batches_executed') is False:
             return 2
         if args.command == 'val' and args.require_bitwise and not (
                 result['all_bitwise'] and result['all_batches_executed'] and result['all_fingerprints_equal']):

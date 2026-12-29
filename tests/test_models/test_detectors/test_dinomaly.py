@@ -22,7 +22,6 @@ def _make_data_samples(batch_size, H=256, W=256):
     return samples
 
 
-import os
 from pathlib import Path
 
 

@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize("config", [
+    "anovl/anovl_author_deploy.py",
+    "anomalydino/anomalydino_author_deploy.py",
     "ast/ast_paper_rgb_release.py",
     "glass/glass_author_release.py",
     "anomalyvfm/anomalyvfm_author_deploy.py",

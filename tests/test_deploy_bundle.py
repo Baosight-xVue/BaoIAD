@@ -175,7 +175,7 @@ def test_torchscript_dispatches_full_and_tail_batches(inputs, tmp_path):
     graph = candidate.metadata['graphs'][0]
     expected_kind = 'packed' if isinstance(reference.native.model, PackedDeploymentTestDetector) else 'tensor'
     assert all(item['input_layout']['kind'] == expected_kind for item in graph['batch_profiles'])
-    cohort = samples + samples[:1]
+    cohort = samples + [dict(samples[0], input_id='return-visit')]
     assert compare_predictions(reference.predict(cohort, batch_size=2),
                                candidate.predict(cohort, batch_size=2))['all_within_tolerance']
     with pytest.raises(RuntimeError, match='Unsupported batch size 3'):
@@ -209,7 +209,7 @@ def test_onnx_cpu_optimization_survives_profiled_bundle_reload(inputs, tmp_path)
     train = tmp_path/'train.json'
     train.write_text(json.dumps(samples))
     source = tmp_path/'source.json'
-    source.write_text(json.dumps(samples + samples[:1]))
+    source.write_text(json.dumps(samples + [dict(samples[0], input_id='return-visit')]))
     reference = export_bundle(config, checkpoint, tmp_path/'native', method='rd')
     target = tmp_path/'onnx'
     assert main(['export', '--format', 'onnx', '--method', 'rd', '--config', str(config),
@@ -223,7 +223,10 @@ def test_onnx_cpu_optimization_survives_profiled_bundle_reload(inputs, tmp_path)
     commands = ['--model', str(target), '--source-manifest', str(source), '--batch-size', '2']
     predict, parity, timing = (tmp_path/name for name in ('predict', 'parity.json', 'timing.json'))
     assert main(['predict', *commands, '--output', str(predict)]) == 0
-    assert main(['val', *commands, '--output', str(parity), '--reference', str(reference)]) == 0
+    validate = ['val', *commands, '--output', str(parity), '--reference', str(reference)]
+    assert main(validate) == 1
+    assert main([*validate, '--allow-repeats']) == 0
+    assert json.loads(parity.read_text())['unique_inputs'] == 2
     assert main(['benchmark', *commands, '--output', str(timing), '--warmup', '1', '--runs', '2']) == 0
     predicted, compared, timed = [json.loads(path.read_text())
                                   for path in (predict/'predictions.json', parity, timing)]
@@ -261,3 +264,41 @@ def test_checkpoint_snapshot_must_match_before_native_construction(inputs, tmp_p
         export_bundle(config, checkpoint, tmp_path/'bundle', method='rd')
     assert not (tmp_path/'bundle').exists()
     assert len(list(tmp_path.glob('bundle.failed-*'))) == 1
+
+
+def test_native_copy_requires_explicit_reload_and_preserves_ids(inputs, tmp_path):
+    from baoiad.deploy.cli import main
+    config, checkpoint, images = inputs
+    reference = export_bundle(config, checkpoint, tmp_path / 'reference', method='rd')
+    copy = shutil.copytree(reference, tmp_path / 'copy')
+    manifest = tmp_path / 'manifest.json'
+    manifest.write_text(json.dumps([dict(img_path=str(images / '0.png'), input_id='sample-A')]))
+    output = tmp_path / 'check.json'
+    args = ['val', '--model', str(copy), '--reference', str(reference),
+            '--source-manifest', str(manifest), '--output', str(output)]
+    assert main(args) == 1
+    assert not output.exists()
+    assert main([*args, '--reload-only']) == 0
+    report = json.loads(output.read_text())
+    assert report['validation_mode'] == 'reload'
+    assert report['rows'][0]['image'] == 'sample-A'
+    assert report['required_graphs_passed'] is None
+
+
+def test_default_validation_requires_exported_fields(inputs, tmp_path, monkeypatch):
+    from baoiad.deploy.cli import main
+    config, checkpoint, images = inputs
+    reference = export_bundle(config, checkpoint, tmp_path / 'reference', method='rd')
+    target = export_bundle(config, checkpoint, tmp_path / 'target', method='rd',
+                           format='torchscript', sample=str(images / '0.png'))
+    real_predict = DeploymentBundle.predict
+
+    def missing_map(self, *args, **kwargs):
+        rows = real_predict(self, *args, **kwargs)
+        for row in rows:
+            del row['pred_anomaly_map']
+        return rows
+
+    monkeypatch.setattr(DeploymentBundle, 'predict', missing_map)
+    assert main(['val', '--model', str(target), '--reference', str(reference),
+                 '--source', str(images), '--output', str(tmp_path / 'report.json')]) == 1

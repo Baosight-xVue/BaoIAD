@@ -14,9 +14,9 @@ python -m baoiad val --reference native --model exported \
 ```
 
 - `--require-bitwise` 要求每张图的所有指定输出均存在、有限，形状、数据类型和按逻辑顺序读取的字节相同。两侧同时缺少字段也会报错。指定组件必须在每个对应批次中产生实际调用。未指定组件时检查候选包中注册的全部组件。
-- 默认容差判断使用原生值作为相对误差基准，绝对容差为 `1e-6`，相对容差为 `1e-5`。按容差检查时可去掉 `--require-bitwise` 和所有 `--field` 选项。查看报告里的 `all_within_tolerance`、`all_bitwise`、`rows` 和组件调用记录。
+- 默认容差判断使用原生值作为相对误差基准，绝对容差为 `1e-6`，相对容差为 `1e-5`。按容差检查时去掉 `--require-bitwise`，可保留 `--field` 要求指定字段存在。新导出包也记录导出时观察到的字段。查看报告里的 `all_within_tolerance`、`all_bitwise`、`rows` 和组件调用记录。
 - 原生与部署包须使用相同方法、检查点、检测器和推理配置。每个方法按其公开的预测字段核对。只有图像分数的方法无需构造异常图。
-- 每次验证只覆盖这次提供的输入。需要声称整类通过时，另行核对数据集版本、该类别完整测试清单、文件摘要、唯一图像标识和实际顺序。算法需要上下文、分组评分或多轮支持集时，先还原对应协议。重复访问只增加调用次数。
+- 每次验证只覆盖这次提供的输入。需要声称整类通过时，另行核对数据集版本、该类别完整测试清单、文件摘要、唯一图像标识和实际顺序。算法需要上下文、分组评分或多轮支持集时，先还原对应协议。重复路径须加 `--allow-repeats` 并为每次访问指定唯一字符串 `input_id`，对照 `count` 和 `unique_inputs`。省略标识时使用解析后的路径。两种部署核验均检查每批图调用，比较两个原生包须单独使用 `--reload-only`。逐位核对的对象是返回字段，无法推断模型内部已经转换的数值精度。
 
 命令行核验会在同一进程分别加载两个实例，检查候选组件的调用。两侧默认使用相同批量，也可显式指定参考批量。命令不会自动重置随机状态。需要独立复现时，在两个进程中分别载入模型并控制种子、批次和设备，再比较逐图输出。
 
@@ -78,10 +78,12 @@ candidate = DeploymentBundle(
 
 ## SAA+
 
-将 `model.model_path` 设为可信资产目录。将作者源码放入 `source/`，GroundingDINO 编译扩展放入 `extension/`，GroundingDINO 和 SAM 权重放入 `weights/`，WRN 权重放入 `torch/hub/checkpoints/`。用 `BAOIAD_SAAPLUS_PYTHON` 指定独立的 Python 3.9.25 环境，选择一张兼容的 CUDA 设备。`model.dataset` 取 `mvtec` 或 `visa_public`。整类归一化使用该类别全部图像，按顺序输入，每张仅一次。可用 `model.grounding_sha256` 校验权重。
+将 `model.model_path` 设为可信资产目录。将作者源码放入 `source/`，GroundingDINO 编译扩展放入 `extension/`，GroundingDINO 和 SAM 权重放入 `weights/`，WRN 权重放入 `torch/hub/checkpoints/`。用 `BAOIAD_SAAPLUS_PYTHON` 指定独立解释器，用 `CUDA_VISIBLE_DEVICES` 选择一张兼容 GPU。原环境检查可用 `model.pinned_runtime=True` 启用（Python 3.9.25、CUDA 11.3、sm80）。更换环境后须重建兼容扩展并核验。部署配置在主进程使用 `segment-anything`，通过本地 Unix 套接字执行 `sam.image_encoder`，其余步骤由作者环境执行。只做原生推理时可设 `model.export_encoder=False`。校准输入须产生非常数图，整类常数图和非有限值会报错。`model.dataset` 取 `mvtec` 或 `visa_public`。整类归一化使用该类别全部图像，按顺序输入，每张仅一次。可用 `model.grounding_sha256` 校验权重。
 
 ## 模型资产
 
 将可信的作者源码放在 `third_party/`，也可在配置中指定路径。AdaCLIP 默认将 KMeans 随机种子设为 111。复用特定随机序列时，提供 `model.historical_rng` 并选择对应类别。更改状态后需重新核验。
 
 RAD、MH-PatchCore 和 SuperADD 可通过 `model.scope_sha256` 指定资产清单摘要。AnoVL 导出和加载使用相同的 `scope_sha256`。Amazon PatchCore 使用 `model.index_manifest_sha256`。摘要应由独立可信来源提供。替换清单仍需满足算法对文件格式、网络结构和类别的要求。
+
+源码和拟合状态清单的生成方法见[本地资产准备](https://github.com/Baosight-xVue/BaoIAD/blob/v1.2.0/docs/assets.md)。

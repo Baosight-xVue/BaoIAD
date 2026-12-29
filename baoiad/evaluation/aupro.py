@@ -174,7 +174,7 @@ def compute_aupro(gt_masks: np.ndarray | Sequence[np.ndarray], pred_maps: np.nda
 def compute_simplenet_release_pro(gt_masks, pred_maps) -> float:
     """Reproduce the released SimpleNet threshold and dilation protocol."""
     import cv2
-    from sklearn.metrics import auc, roc_curve
+    from sklearn.metrics import auc
     from skimage.measure import label, regionprops
 
     masks = np.stack(gt_masks)

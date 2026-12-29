@@ -1,11 +1,20 @@
 """Utilities for building prediction results."""
 
+from contextvars import ContextVar
 from typing import Mapping, Optional, Sequence
 
 import numpy as np
 import torch
 
 from baoiad.structures import ADDataSample
+
+
+# Keep the public float API outside deployment validation.
+preserve_score_dtype = ContextVar("preserve_score_dtype", default=False)
+
+
+def _scalar(value):
+    return value.numpy()[()] if preserve_score_dtype.get() else float(value.item())
 
 
 def _normalize_scores(img_scores) -> torch.Tensor:
@@ -57,6 +66,14 @@ def build_predict_results(
     """Build :class:`ADDataSample` predictions from scores and maps."""
     scores = _normalize_scores(img_scores)
     num_samples = int(scores.shape[0])
+    if data_samples is not None and len(data_samples) != num_samples:
+        raise ValueError("Prediction count differs from the input batch.")
+    if score_maps is not None:
+        single = isinstance(score_maps, (torch.Tensor, np.ndarray)) and score_maps.ndim == 2
+        if (1 if single else len(score_maps)) != num_samples:
+            raise ValueError("Expected one anomaly map per score.")
+        if single and isinstance(score_maps, np.ndarray):
+            score_maps = [score_maps]
     results = []
     normalized_extra_scores = {
         key: _normalize_scores(value)
@@ -69,13 +86,13 @@ def build_predict_results(
         else:
             sample = ADDataSample()
 
-        sample.pred_score = float(scores[i].item())
+        sample.pred_score = _scalar(scores[i])
         for key, value in normalized_extra_scores.items():
             if value.shape[0] != num_samples:
                 raise ValueError(
                     f'Extra score field {key!r} has length {value.shape[0]}, '
                     f'expected {num_samples}.')
-            setattr(sample, key, float(value[i].item()))
+            setattr(sample, key, _scalar(value[i]))
         score_map = _extract_score_map(score_maps, i)
         if score_map is not None:
             sample.pred_anomaly_map = score_map

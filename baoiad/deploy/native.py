@@ -154,7 +154,7 @@ class NativeModel:
                 (prediction, identity)
                 for prediction, (_, identity) in zip(predictions, chunk)
             ]
-            if observer is not None:
+            if observer is not None and not getattr(self.model, "deferred_graph_calls", False):
                 observer([identity["input_id"] for _, identity in paired])
             if needs_postprocess:
                 deferred.extend(paired)
@@ -167,7 +167,12 @@ class NativeModel:
             try:
                 with self._scope_context():
                     with self._prediction_context():
-                        finalized = self.model.score_all()
+                        if observer is not None and getattr(self.model, "deferred_graph_calls", False):
+                            def completed(index):
+                                observer([deferred[index][1]["input_id"]])
+                            finalized = self.model.score_all(completed=completed)
+                        else:
+                            finalized = self.model.score_all()
             except Exception as exc:
                 raise RuntimeError(
                     "Native prediction failed during configured full-test "
@@ -235,6 +240,11 @@ class NativeModel:
             }
             pipeline = self._get_array_pipeline()
 
+        if 'input_id' in record:
+            key = record['input_id']
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError('input_id must be a nonempty string.')
+            identity['input_id'] = key
         data = dict(record)
         cls_name = data.get("cls_name") or self._bound_cls_name
         if self._requires_cls_name and not cls_name:

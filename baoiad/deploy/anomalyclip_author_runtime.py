@@ -6,7 +6,6 @@ from contextlib import contextmanager
 from hashlib import sha256
 from importlib import import_module
 from importlib.util import module_from_spec, spec_from_file_location
-import json
 from pathlib import Path
 import sys
 from threading import RLock
@@ -46,7 +45,8 @@ def check_file(path: Path, expected: str) -> Path:
 
 
 def source_entries(root: Path) -> dict:
-    manifest = json.loads(check_file(root / "source-manifest.json", SOURCE_MANIFEST_SHA).read_bytes())
+    from baoiad.deploy.source_manifest import check_manifest
+    manifest = check_manifest(root / "source-manifest.json", SOURCE_MANIFEST_SHA)
     if manifest["commit"] != AUTHOR_COMMIT or manifest["files"][manifest["prompt"]]["sha256"] != PROMPT_SHA:
         raise ValueError("The AnomalyCLIP source/prompt manifest differs from the release.")
     return {name: ref for name, ref in manifest["files"].items() if name != manifest["prompt"]}

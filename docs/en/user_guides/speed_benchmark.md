@@ -39,7 +39,7 @@ python tools/benchmark_speed.py [OPTIONS]
 
 ## How It Works
 
-1. **Config discovery**: For each method slug, the script looks under `configs/<method>/` for a config matching `*mvtec_strict*.py` or `*mvtec*.py`.
+1. **Config discovery**: For each method slug, the script uses the same default configuration selector as `tools/benchmark.py`. Both record the selected path in `config`. Compare measurements only for matching configurations.
 2. **Model construction**: The model is built via `MODELS.build(cfg.model)` and moved to the specified GPU. Memory-bank models receive dummy bank data so that forward passes work without a training phase.
 3. **Image collection**: For each of the 15 MVTec AD categories, one normal image (`test/good/000.png`) and one anomalous image (first defect's `000.png`) are loaded, resized to the config's `img_size`, and normalized. Vision-language methods use CLIP normalization; others use ImageNet normalization.
 4. **Warmup + timing**: Each image gets `--warmup` untimed forward passes followed by `--runs` timed passes. GPU synchronization (`torch.cuda.synchronize`) brackets each pass for accurate measurement.

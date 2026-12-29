@@ -253,10 +253,10 @@ class GanomalyDetector(ReconstructionADModel):
         wadv=1,
         wcon=50,
         wenc=1,
-        enc_loss=dict(type='MSELoss'),
-        adv_loss=dict(type='MSELoss'),
-        con_loss=dict(type='L1Loss'),
-        disc_loss=dict(type='BCELoss'),
+        enc_loss=None,
+        adv_loss=None,
+        con_loss=None,
+        disc_loss=None,
         data_preprocessor=None,
         init_cfg=None,
         strict=False,
@@ -289,10 +289,10 @@ class GanomalyDetector(ReconstructionADModel):
             input_padding=input_padding,
         )
 
-        self.loss_enc = MODELS.build(enc_loss)
-        self.loss_adv = MODELS.build(adv_loss)
-        self.loss_con = MODELS.build(con_loss)
-        self.loss_disc = MODELS.build(disc_loss)
+        self.loss_enc = MODELS.build(dict(type='MSELoss') if enc_loss is None else enc_loss)
+        self.loss_adv = MODELS.build(dict(type='MSELoss') if adv_loss is None else adv_loss)
+        self.loss_con = MODELS.build(dict(type='L1Loss') if con_loss is None else con_loss)
+        self.loss_disc = MODELS.build(dict(type='BCELoss') if disc_loss is None else disc_loss)
         self.wadv = wadv
         self.wcon = wcon
         self.wenc = wenc

@@ -4,7 +4,6 @@ from typing import Dict, List, Optional, Sequence
 
 from mmengine.dataset import BaseDataset
 
-from baoiad.registry import DATASETS
 
 
 class BaseADDataset(BaseDataset):

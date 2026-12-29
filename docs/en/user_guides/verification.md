@@ -9,7 +9,9 @@ python -m baoiad val --reference native --model exported \
   --require-bitwise --output comparison.json
 ```
 
-Check graph calls, pair images by ID and inspect both fields. Remove `--require-bitwise` for tolerance checks. Use independent processes and the same seeds when a method retains state. Keep repeated visits separate from the number of unique images.
+For tolerance checks remove `--require-bitwise`. Keep `--field` to require particular outputs. New bundles also record the fields observed during export. Strict mode requires the full numeric field set and compares the returned bytes, shapes and dtypes. This does not establish the precision of values converted inside a detector.
+
+By default each validation batch must execute the named graphs, or all registered graphs if none are named. Use `--reload-only` exclusively to compare two native copies. Supply unique string `input_id` values or use the resolved paths. Repeated paths require `--allow-repeats` with a distinct ID for every visit. Compare `count` with `unique_inputs` and check the ordered input list against the dataset before reporting category coverage.
 
 ## AnomalyCLIP
 
@@ -51,10 +53,12 @@ candidate = DeploymentBundle(
 
 ## SAA+
 
-Set `model.model_path` to a trusted directory with the author checkout in `source/`, compiled GroundingDINO extension in `extension/`, GroundingDINO and SAM checkpoints in `weights/` and the WRN checkpoint under `torch/hub/checkpoints/`. Set `BAOIAD_SAAPLUS_PYTHON` to the separate Python 3.9.25 environment. Select one compatible CUDA device. Use `model.dataset=mvtec` or `visa_public`. Provide the whole category once in the intended order. Category normalization depends on every image in that list. An optional `model.grounding_sha256` pins the expected checkpoint.
+Set `model.model_path` to a trusted directory with the author checkout in `source/`, compiled GroundingDINO extension in `extension/`, GroundingDINO and SAM checkpoints in `weights/` and the WRN checkpoint under `torch/hub/checkpoints/`. Set `BAOIAD_SAAPLUS_PYTHON` to the worker interpreter and `CUDA_VISIBLE_DEVICES` to one compatible GPU. The original environment checks (Python 3.9.25, CUDA 11.3 and sm80) are available through `model.pinned_runtime=True`. Other environments require a compatible extension and fresh validation. The deployment config uses `segment-anything` in the parent process to run `sam.image_encoder` over a local Unix socket. The worker keeps the remaining author pipeline. Use `model.export_encoder=False` only for native execution. Use a calibration input with nonconstant maps. Constant or nonfinite category maps are rejected. Use `model.dataset=mvtec` or `visa_public`. Provide the whole category once in the intended order. Category normalization depends on every image in that list. An optional `model.grounding_sha256` pins the expected checkpoint.
 
 ## Model assets
 
 Use local, trusted author checkouts under `third_party/` or configure explicit paths. For AdaCLIP the default KMeans seed is 111. To match a specific recorded random stream, supply `model.historical_rng` and select its category. Validate the predictions again after any state change.
 
 RAD, MH-PatchCore and SuperADD accept a trusted `model.scope_sha256` for a different asset manifest. The AnoVL exporter and loader both take `scope_sha256`. The Amazon PatchCore runtime accepts `model.index_manifest_sha256`. Supply digests from a trusted source independent of the bundle. A different manifest still has to match the method's file formats, architecture and category requirements.
+
+See [Preparing local assets](https://github.com/Baosight-xVue/BaoIAD/blob/v1.2.0/docs/assets.md) for source and fitted-state manifests.

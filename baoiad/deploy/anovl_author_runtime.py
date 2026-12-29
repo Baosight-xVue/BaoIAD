@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from hashlib import sha256
 import importlib
 import inspect
-import json
 import logging
 from pathlib import Path
 import random
@@ -54,9 +53,8 @@ def checked_file(root: Path, relative: str, expected: str) -> Path:
 
 
 def verify_author_source(root: Path, manifest: Path) -> None:
-    if digest_file(manifest) != SOURCE_SHA256:
-        raise ValueError("AnoVL author source receipt changed.")
-    source = json.loads(manifest.read_bytes())
+    from baoiad.deploy.source_manifest import check_manifest
+    source = check_manifest(manifest, SOURCE_SHA256)
     if source["commit"] != AUTHOR_COMMIT:
         raise ValueError("AnoVL author revision changed.")
     root = root.resolve(strict=True)
@@ -341,7 +339,7 @@ def predict_ordered(host, dataset: str, rows: list[dict], *, audit=False):
             with torch.no_grad():
                 sample, = host.test_step(data)
             record = dict(
-                input_id=row["img_path"], img_path=row["img_path"], cls_name=category,
+                input_id=row.get("input_id", row["img_path"]), img_path=row["img_path"], cls_name=category,
                 gt_label=int(sample.gt_label), gt_mask=sample.gt_mask.cpu().numpy(),
                 input=data["inputs"][0].cpu().numpy(),
                 pred_anomaly_map=sample.pred_anomaly_map.cpu().numpy(), pred_score=float(sample.pred_score),

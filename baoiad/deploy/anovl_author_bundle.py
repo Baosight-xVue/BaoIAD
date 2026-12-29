@@ -57,9 +57,12 @@ def _source_rows(source, class_order: list[str], batch_size: int = 1) -> list[di
     return rows
 
 
-def _assert_train_support(rows, scope: dict, dataset: str) -> None:
+def _assert_train_support(rows, scope: dict, dataset: str, dataset_view=None) -> None:
     eligible = scope["branches"][dataset]["train_normal_support"]["examples"]
-    view = Path(scope["branches"][dataset]["input_order"]["dataset_view"])
+    directory = dataset_view or scope["branches"][dataset]["input_order"].get("dataset_view")
+    if not directory:
+        raise ValueError("Pass dataset_view for graph capture with a portable support manifest.")
+    view = Path(directory)
     support = {(view / item["id"]).resolve(strict=True): item for item in eligible}
     seen = set()
     for row in rows:
@@ -95,7 +98,7 @@ def _snapshot_weight(source: Path, target: Path) -> None:
 
 def export_anovl(
     output, *, dataset: str, format: str, device: str, checkpoint, assets: dict, sample=None,
-    scope_sha256: str = SCOPE_SHA256,
+    scope_sha256: str = SCOPE_SHA256, dataset_view=None,
 ) -> Path:
     """Package both the author host inputs and each frozen graph independently."""
     import torch
@@ -119,7 +122,7 @@ def export_anovl(
     category_order = branch["input_order"]["class_order"]
     if format != "torch":
         sample = _source_rows(sample, category_order)
-        _assert_train_support(sample, scope, dataset)
+        _assert_train_support(sample, scope, dataset, dataset_view)
     staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}-", dir=destination.parent))
     started = perf_counter()
     try:

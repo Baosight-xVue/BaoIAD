@@ -1,6 +1,5 @@
 """Tests for speed measurement."""
 
-import torch
 import torch.nn as nn
 
 from baoiad.evaluation.speed import measure_speed

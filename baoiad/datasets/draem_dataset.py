@@ -4,7 +4,6 @@ This implementation matches the reference DRAEM code where augmentation
 happens in the Dataset, not in the model. This ensures each sample has
 exactly one augmented version per epoch, providing consistent training signals.
 """
-import math
 import os
 import glob
 import logging

@@ -1,5 +1,4 @@
 """L1 loss modules registered in MODELS registry."""
-import torch.nn as nn
 import torch.nn.functional as F
 from mmengine.model import BaseModule
 

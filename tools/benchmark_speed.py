@@ -9,7 +9,6 @@ warmup, then measure forward-pass latency.
 """
 
 import argparse
-import glob
 import json
 import os
 import sys
@@ -49,16 +48,7 @@ VL_MODEL_TYPES = {
 }
 
 
-def find_config(method):
-    config_dir = os.path.join(ROOT, 'configs', method)
-    if not os.path.isdir(config_dir):
-        return None
-    for pat in ['*mvtec_strict*.py', '*mvtec*.py']:
-        matches = [m for m in glob.glob(os.path.join(config_dir, pat))
-                   if '__pycache__' not in m]
-        if matches:
-            return matches[0]
-    return None
+from tools.benchmark import find_config  # noqa: E402
 
 
 def get_img_size(cfg):
@@ -275,6 +265,7 @@ def benchmark_one(method, data_root, device, warmup=10, runs=100):
     std_ms = float(np.std(per_image_ms))
     result = {
         'method': method,
+        'config': os.path.relpath(cfg_path, ROOT),
         'img_size': img_size,
         'avg_ms_per_img': round(avg_ms, 2),
         'std_ms': round(std_ms, 2),

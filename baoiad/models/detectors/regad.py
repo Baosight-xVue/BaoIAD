@@ -13,7 +13,6 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from collections import OrderedDict
 from baoiad.models.base_ad_model import MemoryBankADModel
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.registry import MODELS

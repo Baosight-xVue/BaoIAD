@@ -93,5 +93,5 @@ markers = [
 ]
 
 [tool.setuptools.package-data]
-"baoiad.deploy" = ["AuthorConvB1.cpp"]
+"baoiad.deploy" = ["AuthorConvB1.cpp", "source_profiles.json"]
 "baoiad.deploy.network_blocks" = ["*.cc", "*.cpp", "*.h", "*.cu", "*.mm"]

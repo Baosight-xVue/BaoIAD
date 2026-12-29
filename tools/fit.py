@@ -11,8 +11,6 @@ if __package__ in (None, ""):
 from baoiad.checkpoint import checkpoint_loading_policy
 from mmengine import Config
 from baoiad.engine.fit_runner import FitRunner
-import baoiad.registration
-import baoiad.adapters
 
 
 def main():
@@ -24,6 +22,12 @@ def main():
     parser.add_argument("--trusted-checkpoint", action="store_true",
                         help="Allow legacy pickle only for verified checkpoints")
     args = parser.parse_args()
+    try:
+        from importlib import import_module
+        import_module('baoiad.registration')
+        import_module('baoiad.adapters')
+    except ImportError as exc:
+        parser.error(f"Install the adapters extra with pip install '.[adapters]'. {exc}")
     cfg = Config.fromfile(args.config)
     cfg.work_dir = args.work_dir
     cfg.optim_wrapper = None

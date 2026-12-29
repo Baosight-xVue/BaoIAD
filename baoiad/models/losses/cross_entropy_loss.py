@@ -1,5 +1,4 @@
 """Cross Entropy Loss module registered in MODELS registry."""
-import torch.nn as nn
 import torch.nn.functional as F
 from mmengine.model import BaseModule
 

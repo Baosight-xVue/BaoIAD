@@ -143,7 +143,7 @@ def _normalize(model):
         epsilon = attrs["epsilon"]
         base = f"patchcore_bn_author_{index}"
 
-        def put(name, array):
+        def put(name, array, base=base):
             value = f"{base}_{name}"
             graph.initializer.append(
                 numpy_helper.from_array(
@@ -152,7 +152,7 @@ def _normalize(model):
             )
             return value
 
-        def emit(kind, args, suffix, **attrs):
+        def emit(kind, args, suffix, *, base=base, **attrs):
             out = f"{base}_{suffix}"
             nodes.append(helper.make_node(kind, args, [out], name=out, **attrs))
             return out

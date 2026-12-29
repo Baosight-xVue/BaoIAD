@@ -8,7 +8,7 @@ variant grids, and summarize targeted ``good`` vs defect-type ranking results.
 from __future__ import annotations
 
 from itertools import product
-from typing import Dict, Iterable, List, Mapping, Sequence
+from typing import Dict, List, Mapping, Sequence
 
 import numpy as np
 from sklearn.metrics import average_precision_score, roc_auc_score

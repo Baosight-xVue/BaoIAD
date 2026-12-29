@@ -110,7 +110,7 @@ class GlowCouplingLayer(nn.Module):
     The atan clamping provides smoother saturation behavior.
     """
 
-    def __init__(self, dims_in, F_class=SubnetFC, F_args={}, clamp=5.0):
+    def __init__(self, dims_in, F_class=SubnetFC, F_args=None, clamp=5.0):
         super().__init__()
         channels = dims_in[0][0]
         self.ndims = len(dims_in[0])
@@ -122,6 +122,8 @@ class GlowCouplingLayer(nn.Module):
 
         # s1 predicts scale/translation for x2 from x1
         # s2 predicts scale/translation for x1 from x2
+        if F_args is None:
+            F_args = {}
         self.s1 = F_class(self.split_len1, self.split_len2 * 2, **F_args)
         self.s2 = F_class(self.split_len2, self.split_len1 * 2, **F_args)
 

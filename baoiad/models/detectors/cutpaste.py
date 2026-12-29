@@ -223,7 +223,7 @@ class CutPasteDetector(BaseADModel):
                  scar_rotation=(-45, 45),
                  scar_min_changed_ratio=0.0,
                  scar_max_attempts=1,
-                 loss=dict(type='CrossEntropyLoss'),
+                 loss=None,
                  data_preprocessor=None, init_cfg=None, **kwargs):
         super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
         from baoiad.models.backbone_utils import build_feature_extractor
@@ -286,7 +286,7 @@ class CutPasteDetector(BaseADModel):
             scar_max_attempts=scar_max_attempts,
             color_jitter=True,
         )
-        self.loss_fn = MODELS.build(loss)
+        self.loss_fn = MODELS.build(dict(type='CrossEntropyLoss') if loss is None else loss)
         self.freeze_epochs = freeze_epochs
         self.freeze_iters = freeze_iters
         self.reference_total_iters = reference_total_iters

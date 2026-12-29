@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from importlib.util import module_from_spec, spec_from_file_location
-import json
 from pathlib import Path
 import sys
 from threading import RLock
@@ -48,8 +47,8 @@ def _check_origin(root: Path) -> None:
 def _build_backbone(root: Path, manifest: Path) -> nn.Module:
     """Construct the exact official Hub architecture without resolving a URL."""
     global _DINO_IMPORTED_ROOT
-    _require_digest(manifest, _DINO_SOURCE_SHA)
-    metadata = json.loads(manifest.read_bytes())
+    from baoiad.deploy.source_manifest import check_manifest
+    metadata = check_manifest(manifest, _DINO_SOURCE_SHA)
     if metadata["commit"] != _DINO_COMMIT:
         raise ValueError("L2BT source DINOv2 revision differs")
     for name, entry in metadata["files"].items():

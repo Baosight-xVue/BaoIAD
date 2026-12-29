@@ -6,7 +6,6 @@ from contextlib import contextmanager
 from hashlib import sha256
 from importlib import import_module
 from importlib.machinery import ModuleSpec
-import json
 import logging
 from pathlib import Path
 import sys
@@ -43,10 +42,8 @@ def author_model_files(manifest: dict) -> dict:
 
 def _author_model_root(directory: str, source_manifest: str) -> Path:
     root = Path(directory).resolve(strict=True)
-    manifest_bytes = Path(source_manifest).read_bytes()
-    if sha256(manifest_bytes).hexdigest() != SOURCE_MANIFEST_SHA256:
-        raise ValueError("UniAD author source manifest changed.")
-    manifest = json.loads(manifest_bytes)
+    from baoiad.deploy.source_manifest import check_manifest
+    manifest = check_manifest(Path(source_manifest), SOURCE_MANIFEST_SHA256)
     if manifest["commit"] != AUTHOR_COMMIT:
         raise ValueError("UniAD author source revision changed.")
     files = author_model_files(manifest)

@@ -434,6 +434,8 @@ def export_bundle(
             raise ValueError(f"Config detector {detector_name!r} is not bound to method {method!r}. Expected one of {accepted}.")
         catalog_components = capability.get('graph_components_by_model', {}).get(
             detector_name, capability['graph_components'])
+        if method.lower() == "differnet" and native.cfg.get("differnet_deploy_scale_profiles"):
+            catalog_components = [f"differnet_scale_profiles.scale{size}" for size in (448, 224, 112)] + ["flow"]
         if format != 'torch' and not catalog_components:
             raise ValueError(f'{detector_name} only supports native deployment.')
         required_state = capability.get('required_state_by_model', {}).get(
@@ -533,14 +535,23 @@ def _write_network_graphs(
     if onnx_mode == 'exact' and (detector_name != 'PatchCoreAmazonAuthorDeployDetector'
                                  or requested != ['encoder']):
         raise ValueError('Exact mode requires the Amazon PatchCore encoder only.')
+    from .evaluation import _prediction_fields
     captures_by_batch = {}
+    output_fields = set()
+
+    def capture_example(example, size):
+        predictions = native.predict(example, batch_size=size)
+        for prediction in predictions:
+            output_fields.update(_prediction_fields(prediction))
+        return predictions
+
     for batch in profiles:
         example_source = sample[:batch] if capture_batch_profiles is not None else sample
         capture_context = getattr(native.model, 'deployment_graph_capture', None)
         with capture_context() if callable(capture_context) else nullcontext():
             captured, skipped = _capture_graph_components(
                 native.model, requested,
-                lambda: native.predict(example_source, batch_size=batch),
+                lambda src=example_source, size=batch: capture_example(src, size),
                 explicit=explicit,
             )
         captures_by_batch[batch] = (captured, skipped)
@@ -604,6 +615,7 @@ def _write_network_graphs(
             graphs.append(main)
     first = graphs[0]
     metadata.update(
+        prediction_fields=sorted(output_fields),
         graphs=graphs,
         graph_components=[item['component'] for item in graphs],
         graph_count=len(graphs),

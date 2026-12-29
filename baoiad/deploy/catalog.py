@@ -145,7 +145,7 @@ _GRAPH_COMPONENTS: dict[str, tuple[str, ...]] = {
     "nsa": ("model",),
     "adaclip": ("clip.visual",),
     "dfkde": ("backbone",),
-    "saaplus": ("saliency_backbone",),
+    "saaplus": ("sam.image_encoder",),
     "ganomaly": ("generator",),
     "anomalyvfm": ("core.model",),
     "csflow": ("core.feature_extractor", "core.graph"),
@@ -171,8 +171,12 @@ _GRAPH_COMPONENTS: dict[str, tuple[str, ...]] = {
 }
 
 _GRAPH_COMPONENTS_BY_MODEL: dict[str, dict[str, tuple[str, ...]]] = {
+    "dsr": {"DSRAuthorReleaseDetector": ("parts",)},
+    "patchcore": {"PatchCoreAmazonAuthorDeployDetector": ("encoder",),
+                  "PatchCoreReleaseDetector": ()},
+    "anomalydino": {"AnomalyDINOAuthorDetector": ()},
     "anomalyvfm": {"AnomalyVFMAuthorDeployDetector": ("core",)},
-    "rad": {"RADAuthorDeployDetector": ("backbone",)},
+    "rad": {"RADAuthorDeployDetector": ("backbone",), "RADAuthorDetector": ()},
     "superadd": {"SuperADDAuthorDeployDetector": ("encoder_3", "encoder_6", "encoder_12", "encoder_14")},
     "generalad": {"GeneralADAuthorDeployDetector": ("core",)},
     "adaclip": {"AdaCLIPAuthorDeployDetector": ("author_graph",)},
@@ -186,9 +190,9 @@ _GRAPH_COMPONENTS_BY_MODEL: dict[str, dict[str, tuple[str, ...]]] = {
     "aaclip": {"AACLIPAuthorDeployDetector": ("author_score",)},
     "uflow": {"UFlowAuthorDeployDetector": ("feature_extractor", "flow")},
     "rdpp": {"RDPPAuthorDeployDetector": ("encoder", "proj", "bn", "decoder")},
-    "uninet": {"UniNetAuthorDeployDetector": ("source",)},
+    "uninet": {"UniNetAuthorDeployDetector": ("source",), "UniNetAuthorDetector": ()},
     "uniad": {"UniADAuthorDeployDetector": ("network",)},
-    "saaplus": {"SAAPlusAuthorCohortDeployDetector": ()},
+    "saaplus": {"SAADetector": (), "SAAPlusAuthorCohortDeployDetector": ("sam.image_encoder",)},
     "inpformer": {"InpformerAuthorDeployDetector": ("network",)},
     "glass": {"GLASSAuthorReferenceDetector": ("feature_extractor", "projection", "discriminator")},
     "dinomaly": {"DinomalyAuthorReleaseDetector": ("net",)},
@@ -197,9 +201,8 @@ _GRAPH_COMPONENTS_BY_MODEL: dict[str, dict[str, tuple[str, ...]]] = {
     "ganomaly": {"GanomalyAuthorDeployDetector": ("author_batch_graph",)},
     "foundad": {"FoundADAuthorDeployDetector": ("encoder", "predictor")},
     "l2bt": {"L2BTAuthorDeployDetector": ("teacher", "backward_net", "forward_net")},
-    "patchcore": {"PatchCoreAmazonAuthorDeployDetector": ("encoder",)},
     "mhpatchcore": {"MHPatchCoreAuthorDeployDetector": ("encoder",)},
-    "patchflow": {"PatchFlowAuthorDeployDetector": ("detector",)},
+    "patchflow": {"PatchFlowAuthorDeployDetector": ("detector",), "PatchFlowAuthorDetector": ("detector",)},
     "memseg": {"MemSegAuthorDeployDetector": ("memory_features", "projection")},
     "fre": {
         "FREDetector": ("core.feature_extractor", "core.fre_model"),
@@ -213,20 +216,20 @@ _MODEL_TYPES: dict[str, tuple[str, ...]] = {
     "dinomaly": ("DinomalyDetector", "DinomalyAuthorReleaseDetector"),
     "simplenet": ("SimpleNetDetector",), "rdpp": ("RDPPDetector", "RDPPAuthorDeployDetector"),
     "ast": ("ASTDetector", "ASTPaperRGBDetector"), "rd": ("ReverseDistillation",),
-    "uninet": ("UniNetDetector", "UniNetAuthorDeployDetector"),
+    "uninet": ("UniNetAuthorDetector", "UniNetDetector", "UniNetAuthorDeployDetector"),
     "supersimplenet": ("SuperSimpleNetDetector", "SuperSimpleNetReleaseDetector"),
     "vitad": ("ViTADDetector",), "uflow": ("UFlowDetector", "UFlowAuthorDeployDetector"),
-    "efficientad": ("EfficientADDetector", "EfficientADPaperReferenceDetector"),
-    "patchcore": ("PatchCore", "PatchCoreAmazonAuthorDeployDetector"),
+    "efficientad": ("EfficientADCalibratedDetector", "EfficientADDetector", "EfficientADPaperReferenceDetector"),
+    "patchcore": ("PatchCoreReleaseDetector", "PatchCore", "PatchCoreAmazonAuthorDeployDetector"),
     "destseg": ("DeSTSegDetector", "DeSTSegAuthorOutputDetector"),
     "musc": ("MuScDetector", "MuScAuthorDetector", "MuScAuthorDeployDetector"),
-    "memseg": ("MemSegDetector", "MemSegAuthorDeployDetector"), "anomalydino": ("AnomalyDINODetector",),
+    "memseg": ("MemSegDetector", "MemSegAuthorDeployDetector"), "anomalydino": ("AnomalyDINOAuthorDetector", "AnomalyDINODetector", "AnomalyDINOAuthorDeployDetector"),
     "cflow": ("CFlowDetector",), "draem": ("DRAEMDetector", "DRAEMReleaseDetector"),
     "padim": ("PaDiMDetector", "PaDiMCheckpointReference"), "cfa": ("CFADetector", "CFAAuthorDetector"),
     "aaclip": ("AACLIPDetector", "AACLIPAuthorDeployDetector"), "differnet": ("DifferNetDetector",),
     "dfm": ("DFMDetector",), "fastflow": ("FastFlowDetector",),
-    "uniad": ("UniADDetector", "UniADAuthorDeployDetector"), "anovl": ("AnoVLDetector",),
-    "anomalyclip": ("AnomalyCLIPOfficialDetector", "AnomalyCLIPAuthorDeployDetector"), "dsr": ("DSRDetector",),
+    "uniad": ("UniADDetector", "UniADAuthorDeployDetector"), "anovl": ("AnoVLAuthorDetector", "AnoVLDetector",),
+    "anomalyclip": ("AnomalyCLIPOfficialDetector", "AnomalyCLIPAuthorDeployDetector"), "dsr": ("DSRAuthorReleaseDetector", "DSRDetector",),
     "winclip": ("WinClipDetector",), "regad": ("RegADDetector",),
     "cutpaste": ("CutPasteDetector",), "pyramidflow": ("PyramidFlowDetector", "PyramidFlowAuthorDeployDetector"),
     "nsa": ("NSADetector",), "adaclip": ("AdaCLIPDetector", "AdaCLIPAuthorDeployDetector"),
@@ -236,12 +239,12 @@ _MODEL_TYPES: dict[str, tuple[str, ...]] = {
     "csflow": ("CSFlowDetector",),
     "fre": ("FREDetector", "PaperShapedFREPCADetector", "FREAuthorPCADetector"),
     "inpformer": ("InpFormerDetector", "InpformerAuthorDeployDetector"), "l2bt": ("L2BTDetector", "L2BTAuthorDeployDetector"),
-    "patchflow": ("PatchFlowDetector", "PatchFlowAuthorDeployDetector"),
+    "patchflow": ("PatchFlowAuthorDetector", "PatchFlowDetector", "PatchFlowAuthorDeployDetector"),
     "stfpm": ("STFPMDetector", "STFPMAuthorReleaseDetector"),
     "mhpatchcore": ("MHPatchCoreDetector", "MHPatchCoreAuthorDeployDetector"),
     "generalad": ("GeneralADDetector", "GeneralADAuthorDeployDetector"),
     "cfm": ("CFMDetector",), "foundad": ("FoundADDetector", "FoundADAuthorDeployDetector"),
-    "rad": ("RADDetector", "RADAuthorDeployDetector"), "vlmad": ("VLMADDetector", "VLMADLiteralDeployDetector"),
+    "rad": ("RADAuthorDetector", "RADDetector", "RADAuthorDeployDetector"), "vlmad": ("VLMADDetector", "VLMADLiteralDeployDetector"),
     "superadd": ("SuperADDDetector", "SuperADDAuthorDeployDetector"),
 }
 
@@ -250,8 +253,8 @@ _FIT_STATE = {
     "dfm", "regad", "cutpaste", "dfkde", "fre", "mhpatchcore", "rad", "superadd",
 }
 _VLM = {"aaclip", "anovl", "anomalyclip", "winclip", "adaclip", "saaplus", "vlmad"}
-_NATIVE_ONLY = {"anovl", "saaplus", "vlmad"}
-_STAGED = {"aaclip", "anomalyclip", "winclip", "adaclip", "cfm", "musc"}
+_NATIVE_ONLY = {"anovl", "vlmad"}
+_STAGED = {"saaplus", "aaclip", "anomalyclip", "winclip", "adaclip", "cfm", "musc"}
 _MIXED = _FIT_STATE | {"uflow", "cutpaste", "generalad", "anomalyvfm"}
 
 _STATE_OVERRIDES: dict[str, tuple[str, ...]] = {
@@ -340,10 +343,10 @@ _LIMITATIONS: dict[str, tuple[str, ...]] = {
         "LNAMD, MSM and RsCIN still require the whole ordered unlabeled category with source batch profiles.",
         "Official arithmetic uses CUDA FP16 autocast inside CLIP and LNAMD; CPU runs cannot qualify that scope.",
     ),
-    "anovl": ("Original prediction performs per-input gradient-based test-time adaptation.",),
+    "anovl": ("Use export_anovl and AnoVLAuthorBundle for image graphs with native test-time adaptation.",),
     "saaplus": (
         "The author zero-shot adapter requires the complete ordered frozen category, including class-wide normalization.",
-        "Native inference uses the original sm80 GroundingDINO extension in a separately provisioned Py3.9 CUDA runtime.",
+        "Use the author adapter with export_encoder=True and a separate CUDA worker for GroundingDINO.",
         "The generic benchmark measures end-to-end subprocess latency; child GPU memory and stage timings are unavailable.",
     ),
     "vlmad": ("Classification-only generative runtime; output is label plus explanation, not a numeric score or pixel map.", "Portable bundles require hashed local Hugging Face generator assets; Ollama server state is not packaged."),
@@ -401,18 +404,119 @@ def _required_state(slug: str) -> tuple[str, ...]:
     return ("model_weights",)
 
 
+# Additional fitting, author and deployment recipes outside the default benchmark.
+_EXTRA_CONFIGS = {
+    "aaclip": (
+        "configs/aaclip/aaclip_author_deploy.py",
+    ),
+    "adaclip": (
+        "configs/adaclip/adaclip_author_deploy.py",
+    ),
+    "anomalyclip": (
+        "configs/anomalyclip/anomalyclip_author_deploy.py",
+    ),
+    "anomalydino": (
+        "configs/anomalydino/anomalydino_author_deploy.py",
+        "configs/anomalydino/anomalydino_author_vitb14_448_mvtec.py",
+        "configs/anomalydino/anomalydino_author_vits14_448_mvtec.py",
+    ),
+    "anovl": (
+        "configs/anovl/anovl_author_deploy.py",
+        "configs/anovl/anovl_author_mvtec.py",
+        "configs/anovl/anovl_author_visa.py",
+    ),
+    "ast": (
+        "configs/ast/ast_paper_rgb_release.py",
+    ),
+    "cfa": (
+        "configs/cfa/cfa_author_224_mvtec.py",
+    ),
+    "csflow": (
+        "configs/csflow/csflow_author_768.py",
+    ),
+    "cutpaste": (
+        "configs/cutpaste/cutpaste_rn18_256_mvtec_community_gde.py",
+    ),
+    "dfkde": (
+        "configs/dfkde/dfkde_256_mvtec_community.py",
+    ),
+    "differnet": (
+        "configs/differnet/differnet_author_alexnet_448_mvtec.py",
+    ),
+    "dinomaly": (
+        "configs/dinomaly/dinomaly_author_release.py",
+    ),
+    "dsr": (
+        "configs/dsr/dsr_author_release_mvtec.py",
+    ),
+    "efficientad": (
+        "configs/efficientad/efficientad_s_256_mvtec_calibrated.py",
+    ),
+    "glass": (
+        "configs/glass/glass_author_release.py",
+    ),
+    "inpformer": (
+        "configs/inpformer/inpformer_author_multiclass_deploy.py",
+    ),
+    "memseg": (
+        "configs/memseg/memseg_author_release_deploy.py",
+    ),
+    "padim": (
+        "configs/padim/padim_rn18_256_mvtec_anomalib.py",
+        "configs/padim/padim_wrn50_224_mvtec_community.py",
+    ),
+    "patchcore": (
+        "configs/patchcore/patchcore_wrn50_224_mvtec_amazon_deploy.py",
+        "configs/patchcore/patchcore_wrn50_224_mvtec_amazon_release.py",
+    ),
+    "patchflow": (
+        "configs/patchflow/patchflow_author_768_mvtec.py",
+        "configs/patchflow/patchflow_author_768_mvtec_pixel.py",
+        "configs/patchflow/patchflow_author_deploy.py",
+    ),
+    "rad": (
+        "configs/rad/rad_author_shared_mvtec.py",
+    ),
+    "rd": (
+        "configs/rd/rd_author_wrn50_256_mvtec.py",
+    ),
+    "saaplus": (
+        "configs/saaplus/saaplus_author_release_deploy.py",
+    ),
+    "supersimplenet": (
+        "configs/supersimplenet/supersimplenet_256_mvtec_icpr_release.py",
+        "configs/supersimplenet/supersimplenet_256_mvtec_icpr_release_author.py",
+        "configs/supersimplenet/supersimplenet_256_mvtec_jims_release.py",
+        "configs/supersimplenet/supersimplenet_256_visa_jims_release.py",
+    ),
+    "uniad": (
+        "configs/uniad/uniad_author_release.py",
+    ),
+    "uninet": (
+        "configs/uninet/uninet_author_256_mvtec.py",
+    ),
+    "winclip": (
+        "configs/winclip/winclip_240_mvtec_community.py",
+    ),
+}
+
+
 def _build(entry: MethodEntry) -> DeploymentCapability:
-    output_contract = "pred_label+explanation" if entry.slug == "vlmad" else "pred_score+anomaly_map"
+    output_contract = {
+        "vlmad": "pred_label+explanation",
+        "superadd": "pred_anomaly_map",
+        "cutpaste": "pred_score",
+        "differnet": "pred_score+uniform_map",
+        "dfkde": "pred_score+uniform_map",
+        "ganomaly": "pred_score+zero_map",
+    }.get(entry.slug, "pred_score+anomaly_map")
     input_contract = "paired_rgb+organized_xyz" if entry.slug == "cfm" else "rgb_image"
     return DeploymentCapability(
         slug=entry.slug,
         display=entry.display,
         family=entry.family,
         model_types=_MODEL_TYPES[entry.slug],
-        config_paths=entry.config_paths + {
-            "patchcore": ("configs/patchcore/patchcore_wrn50_224_mvtec_amazon_deploy.py",),
-            "saaplus": ("configs/saaplus/saaplus_author_release_deploy.py",),
-        }.get(entry.slug, ()),
+        config_paths=entry.config_paths + _EXTRA_CONFIGS.get(entry.slug, ()),
         execution_requirements=_execution_requirements(entry.slug),
         checkpoint_policy='external_assets_only' if entry.slug == 'vlmad' else 'strict_state_dict',
         input_contract=input_contract,

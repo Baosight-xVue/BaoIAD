@@ -199,7 +199,13 @@ def test_val_uses_resolved_source_manifest_for_both_bundles(tmp_path, monkeypatc
                 "method": "cfm",
             }
 
+            self.native = SimpleNamespace()
+            self.graph_calls = {"encoder": 0}
+
         def predict(self, source, *, batch_size):
+            if self.native._validation_observer:
+                self.graph_calls["encoder"] += 1
+                self.native._validation_observer(["paired-sample"])
             seen.append((source, batch_size))
             return [{
                 "input_id": "paired-sample",

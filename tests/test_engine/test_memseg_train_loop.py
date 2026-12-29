@@ -1,7 +1,6 @@
 """Tests for MemSeg official train loop."""
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 import baoiad  # noqa: F401
 from mmengine.dataset import pseudo_collate

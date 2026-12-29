@@ -6,7 +6,6 @@ from torch.utils.data import RandomSampler
 import baoiad  # noqa: F401
 from baoiad.datasets.samplers import (
     ExplicitOrderSampler,
-    OpenIADSubsetRandomSampler,
     PerEpochOrderSampler,
     PersistentShuffleSampler,
     PythonShuffleSampler,

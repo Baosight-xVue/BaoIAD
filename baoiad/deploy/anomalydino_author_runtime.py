@@ -7,7 +7,6 @@ import sys
 from unittest.mock import patch
 
 import cv2
-import faiss
 from mmengine.dist import get_world_size
 from mmengine.model import BaseModel
 import numpy as np
@@ -75,12 +74,14 @@ class AnomalyDINOAuthorInput:
             key: row[key] for key in ("img_path", "image_sha256", "cls_name", "defect_type",
                                       "gt_mask_path", "mask_sha256") if key in row
         })
+        if not row.get("defect_type"):
+            raise ValueError("AnomalyDINO requires defect_type to preserve group order.")
         sample.gt_label = int(row["gt_label"])
         return dict(inputs=torch.empty(0, dtype=torch.uint8), data_samples=sample)
 
 
 @MODELS.register_module()
-class AnomalyDINOAuthorDetector(BaseModel):
+class AnomalyDINOAuthorDeployDetector(BaseModel):
     """Use the original preprocessing/scoring and reload the exact GPU FAISS bank."""
 
     requires_full_test_postprocess = True
@@ -117,15 +118,18 @@ class AnomalyDINOAuthorDetector(BaseModel):
 
         with patch.object(torch.hub, "load", side_effect=pinned):
             self.encoder = backbones.get_model(model_name, "cpu", smaller_edge_size=448)
+        self.register_buffer("_device_anchor", torch.empty(0), persistent=False)
         self.backbone = AnomalyDINOTokenGraph(self.encoder.model)
         self.backbone.eval().requires_grad_(False)
 
         index_path = checked(root / "bank.faiss", self.receipt["artifacts"]["index"]["sha256"])
         self.bank = np.load(checked(root / "bank.npy", self.receipt["artifacts"]["array"]["sha256"]), allow_pickle=False)
+        import faiss
         self.cpu_index = faiss.read_index(str(index_path))
         self._verify_index(self.cpu_index)
 
     def _verify_index(self, index):
+        import faiss
         if (type(index) is not faiss.IndexFlatL2 or index.metric_type != faiss.METRIC_L2
                 or (index.ntotal, index.d) != tuple(self.receipt["bank_shape"])
                 or (index.ntotal, index.d) != self.bank.shape or self.bank.dtype != np.float32
@@ -138,6 +142,7 @@ class AnomalyDINOAuthorDetector(BaseModel):
         return self.backbone.model.load_state_dict(state_dict, strict=True, **kwargs)
 
     def _gpu_index(self, device):
+        import faiss
         if device.type != "cuda" or torch.cuda.device_count() != 1:
             raise RuntimeError("AnomalyDINO author graph qualification requires one FAISS GPU.")
         if self.index is None:
@@ -169,7 +174,7 @@ class AnomalyDINOAuthorDetector(BaseModel):
         x, grid = self.encoder.prepare_image(rgb)
         if tuple(x.shape) != (3, 448, 448) or tuple(grid) != (32, 32):
             raise ValueError(f"Input shape outside the frozen fixed graph: {path}")
-        device = next(self.backbone.parameters()).device
+        device = self._device_anchor.device
         index = self._gpu_index(device)
         features = self.backbone(x.unsqueeze(0).to(device)).cpu().numpy()
         caller_rng = np.random.get_state()
@@ -186,6 +191,7 @@ class AnomalyDINOAuthorDetector(BaseModel):
         finally:
             np.random.set_state(caller_rng)
         query = features[keep]
+        import faiss
         faiss.normalize_L2(query)
         distances, _ = index.search(query, 1)
         patch_distances = np.zeros_like(keep, dtype=float)

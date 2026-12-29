@@ -1,5 +1,4 @@
 """Prospective RD protocol checks using temporary files and no numerical model forward."""
-from pathlib import Path
 
 import pytest
 from baoiad import independent_training as policy

@@ -31,7 +31,8 @@ def _make_data_samples(batch_size, H=256, W=256, classes=None):
 
 
 try:
-    import open_clip
+    from importlib import import_module
+    import_module("open_clip")
     HAS_OPEN_CLIP = True
 except ImportError:
     HAS_OPEN_CLIP = False

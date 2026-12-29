@@ -9,6 +9,25 @@ from torch import nn
 from baoiad.registry import MODELS
 
 
+class _DSRParts(nn.ModuleDict):
+    """Expose the complete tensor path without changing checkpoint keys."""
+
+    def forward(self, inputs):
+        vq = self['vq']
+        _, _, _, top, bottom = vq(inputs)
+        _, bottom_rec, _ = self['subspace_restriction_hi'](
+            bottom.detach().clone(), vq._vq_vae_bot)
+        _, top_rec, _ = self['subspace_restriction_lo'](
+            top.detach().clone(), vq._vq_vae_top)
+        specific = self['image_recon_module'](
+            torch.cat((vq.upsample_t(top_rec), bottom_rec), dim=1)).detach()
+        general = vq._decoder_b(
+            torch.cat((vq.upsample_t(top.detach()), bottom.detach()), dim=1)).detach()
+        coarse = self['anomaly_det_module'](specific, general).softmax(dim=1)
+        refined = self['upsample_module'](specific, general, coarse).softmax(dim=1)
+        scores = F.avg_pool2d(coarse[:, 1:2], 21, stride=1, padding=10).flatten(1).amax(1)
+        return scores, refined[:, 1:2, 16:240, 16:240]
+
 @MODELS.register_module()
 class DSRAuthorReleaseDetector(BaseModel):
     """DSR inference using author source revision 672bfb81 on PYTHONPATH."""
@@ -26,7 +45,7 @@ class DSRAuthorReleaseDetector(BaseModel):
             UpsamplingModule,
         )
 
-        self.parts = nn.ModuleDict(dict(
+        self.parts = _DSRParts(dict(
             vq=DiscreteLatentModel(128, 2, 64, 4096, 128, 0.25, 0.99),
             subspace_restriction_hi=SubspaceRestrictionModule(128),
             subspace_restriction_lo=SubspaceRestrictionModule(128),
@@ -34,22 +53,6 @@ class DSRAuthorReleaseDetector(BaseModel):
             anomaly_det_module=AnomalyDetectionModule(128),
             upsample_module=UpsamplingModule(128),
         ))
-
-    def _predict(self, inputs):
-        vq = self.parts['vq']
-        _, _, _, top, bottom = vq(inputs)
-        _, bottom_rec, _ = self.parts['subspace_restriction_hi'](
-            bottom.detach().clone(), vq._vq_vae_bot)
-        _, top_rec, _ = self.parts['subspace_restriction_lo'](
-            top.detach().clone(), vq._vq_vae_top)
-        specific = self.parts['image_recon_module'](
-            torch.cat((vq.upsample_t(top_rec), bottom_rec), dim=1)).detach()
-        general = vq._decoder_b(
-            torch.cat((vq.upsample_t(top.detach()), bottom.detach()), dim=1)).detach()
-        coarse = self.parts['anomaly_det_module'](specific, general).softmax(dim=1)
-        refined = self.parts['upsample_module'](specific, general, coarse).softmax(dim=1)
-        scores = F.avg_pool2d(coarse[:, 1:2], 21, stride=1, padding=10).flatten(1).amax(1)
-        return scores, refined[:, 1:2, 16:240, 16:240]
 
     @torch.inference_mode()
     def forward(self, inputs, data_samples=None, mode='predict'):
@@ -64,7 +67,7 @@ class DSRAuthorReleaseDetector(BaseModel):
             backend = torch.backends.cudnn.flags(
                 enabled=True, benchmark=False, deterministic=True, allow_tf32=True)
         with backend:
-            scores, maps = self._predict(inputs.contiguous())
+            scores, maps = self.parts(inputs.contiguous())
         for sample, score, anomaly_map in zip(data_samples, scores, maps, strict=True):
             sample.pred_score = float(score)
             sample.pred_anomaly_map = anomaly_map.cpu()

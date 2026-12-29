@@ -680,9 +680,9 @@ class DSRDetector(ReconstructionADModel):
         phase: int = 2,
         upsampling_train_ratio: float = 0.7,
         pretrained_vqvae_path: Optional[str] = None,
-        recon_loss=dict(type='MSELoss'),
-        feat_loss=dict(type='MSELoss'),
-        seg_loss=dict(type='FocalLoss', alpha=1.0, gamma=2.0),
+        recon_loss=None,
+        feat_loss=None,
+        seg_loss=None,
         data_preprocessor=None,
         init_cfg=None,
         **kwargs,
@@ -747,9 +747,9 @@ class DSRDetector(ReconstructionADModel):
                 p.requires_grad = False
 
         # Loss functions
-        self.recon_loss = MODELS.build(recon_loss)
-        self.feat_loss = MODELS.build(feat_loss)
-        self.seg_loss = MODELS.build(seg_loss)
+        self.recon_loss = MODELS.build(dict(type='MSELoss') if recon_loss is None else recon_loss)
+        self.feat_loss = MODELS.build(dict(type='MSELoss') if feat_loss is None else feat_loss)
+        self.seg_loss = MODELS.build(dict(type='FocalLoss', alpha=1.0, gamma=2.0) if seg_loss is None else seg_loss)
 
         # Phase 3 augmentation: aligned with anomalib PerlinAnomalyGenerator
         # anomalib uses MultiRandomChoice with num_transforms=3, fixed_num_transforms=True

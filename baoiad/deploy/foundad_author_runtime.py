@@ -7,7 +7,6 @@ from hashlib import sha256
 from importlib import import_module
 from importlib.machinery import ModuleSpec
 from pathlib import Path
-import json
 import sys
 from threading import RLock
 from types import ModuleType
@@ -51,8 +50,8 @@ def _check_file(path: Path, expected: str) -> None:
 def _check_source(root: Path, identity: tuple[str, str]) -> None:
     manifest = root / "AUTHOR_SOURCE_MANIFEST.json"
     commit, manifest_sha256 = identity
-    _check_file(manifest, manifest_sha256)
-    metadata = json.loads(manifest.read_text(encoding="utf-8"))
+    from baoiad.deploy.source_manifest import check_manifest
+    metadata = check_manifest(manifest, manifest_sha256)
     if metadata["commit"] != commit:
         raise ValueError(f"FoundAD source revision differs: {root}")
     for entry in metadata["files"]:

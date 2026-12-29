@@ -16,7 +16,6 @@ import glob
 import logging
 import math
 import os
-import tarfile
 from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
 
 import cv2

@@ -179,12 +179,12 @@ class UniADDetector(BaseADModel):
                  image_score_mode: str = 'pooled_max',
                  image_score_topk: int = 64,
                  image_score_pool_kernel: int = 16,
-                 loss=dict(type='MSELoss'),
+                 loss=None,
                  data_preprocessor=None,
                  init_cfg=None,
                  **kwargs):
         super().__init__(data_preprocessor=data_preprocessor, init_cfg=init_cfg)
-        self.loss_fn = MODELS.build(loss)
+        self.loss_fn = MODELS.build(dict(type='MSELoss') if loss is None else loss)
 
         # Build backbone - supports both TIMMBackbone and RawBackbone (WRN-50)
         if isinstance(backbone, dict):

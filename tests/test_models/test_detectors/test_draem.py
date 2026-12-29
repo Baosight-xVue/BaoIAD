@@ -1,6 +1,5 @@
 """Tests for DRAEMDetector."""
 
-import pytest
 import torch
 from unittest import TestCase
 from baoiad.structures import ADDataSample

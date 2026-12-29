@@ -15,3 +15,9 @@ One row per method and format. `category` and `unique_test_images` specify the t
 `images_within_tolerance_including_identical` includes bitwise matches. `atol` and `rtol` are the absolute and relative tolerances. Only rows marked `paired_correction_record=yes` support matched before/after comparisons. Empty correction fields indicate that no matched pair is reported.
 
 容差通过数包含逐位一致的图像。仅 28 个组合提供同条件修正前后对照。空白字段表示没有配对记录，不能按零误差处理。SHA-256 字段用于核对样本清单和逐图记录。
+
+### Output fields / 输出字段
+
+GANomaly returns a zero map. DFKDE and DifferNet repeat the image score across the map. In these 18 records the map checks cover interface compatibility only. They do not measure independent spatial localization. Component names refer to the recorded runs. The current export catalog lists available module paths.
+
+GANomaly 的图为全零，DFKDE 和 DifferNet 将图像分数平铺成图。这 18 条记录中的图仅用于核对接口输出，不能据此判断像素定位能力。组件名称沿用实验记录，当前模块路径见部署目录。

@@ -4,7 +4,6 @@ from contextlib import contextmanager
 from hashlib import sha256
 from importlib import import_module
 from importlib.machinery import ModuleSpec
-import json
 from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
@@ -28,9 +27,8 @@ LAYERS = (6, 12, 18, 24)
 def load_author_source(root: str | Path, manifest: str | Path) -> str:
     """Import the verified checkout under a private namespace."""
     root, manifest = Path(root).resolve(strict=True), Path(manifest).resolve(strict=True)
-    if file_sha256(manifest) != SOURCE_SHA:
-        raise ValueError('MuSc source manifest differs from the frozen author revision.')
-    doc = json.loads(manifest.read_text())
+    from baoiad.deploy.source_manifest import check_manifest
+    doc = check_manifest(manifest, SOURCE_SHA)
     if doc['commit'] != SOURCE_COMMIT or doc['clip_sha256'] != OPENAI_SHA or len(doc['files']) != 113:
         raise ValueError('MuSc source manifest has the wrong commit or CLIP lineage.')
     for relative, proof in doc['files'].items():

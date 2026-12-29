@@ -4,6 +4,7 @@ _base_ = ['./differnet_alexnet_256_mvtec_strict.py']
 
 source_variant = 'differnet-author-9bdf026-alexnet'
 model = dict(author_flow_order=True)
+differnet_deploy_scale_profiles = True
 test_evaluator = dict(metrics=[dict(type='AnomalyDetectionMetric', metrics=['image_auroc'])])
 val_evaluator = test_evaluator
 

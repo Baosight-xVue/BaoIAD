@@ -2,7 +2,6 @@
 
 import hashlib
 import importlib.util
-import json
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -31,10 +30,9 @@ _BRANCH_FIELD = 'patchflow_branch'
 
 
 def _author_model(source):
-    manifest = (source / 'AUTHOR_SOURCE_MANIFEST.json').read_bytes()
-    if hashlib.sha256(manifest).hexdigest() != _SOURCE_MANIFEST_SHA256:
-        raise ValueError('PatchFlow author source manifest mismatch')
-    hashes = {entry['path']: entry['sha256'] for entry in json.loads(manifest)['files']}
+    from baoiad.deploy.source_manifest import check_manifest
+    data = check_manifest(source / "AUTHOR_SOURCE_MANIFEST.json", _SOURCE_MANIFEST_SHA256)
+    hashes = {entry["path"]: entry["sha256"] for entry in data["files"]}
     # The author imports two sibling modules using unqualified names.
     names = ('anomaly_map', 'loss', 'model')
     prior_modules = {name: sys.modules[name] for name in names if name in sys.modules}

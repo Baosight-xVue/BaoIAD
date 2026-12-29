@@ -1,8 +1,10 @@
-"""SAA+ complete-cohort worker for the pinned isolated CPython 3.9 CUDA runtime."""
+"""SAA+ complete-cohort worker for an isolated CUDA runtime."""
 
 import ast
 import hashlib
 import importlib.metadata
+from importlib import import_module
+from typing import Callable
 import json
 import os
 from pathlib import Path
@@ -29,7 +31,7 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
-def frozen_function(path, name, namespace):
+def frozen_function(path, name, namespace: dict) -> Callable:
     tree = ast.parse(path.read_text())
     node, = (node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name)
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), "exec"), namespace)
@@ -71,16 +73,33 @@ def normalize_category(anomalies, similarities):
     def normalize(values):
         batch = np.stack(values)
         lo, hi = batch.min(), batch.max()
-        with np.errstate(invalid="ignore", divide="ignore"):
-            return (batch - lo) / (hi - lo)
+        if not np.isfinite(batch).all() or hi <= lo:
+            raise ValueError("SAA+ category maps must be finite and have nonzero range.")
+        return (batch - lo) / (hi - lo)
 
     maps = normalize(anomalies)
     return dict(anomaly_maps=maps, similarity_maps=normalize(similarities),
                 image_scores=maps.reshape(len(maps), -1).max(axis=1))
 
 
+def connect_encoder(sam, channel, output):
+    """Transfer SAM inputs and embeddings without serializing arbitrary objects."""
+    import numpy as np
+    import torch
+
+    def encode(image):
+        np.save(output / "encoder-input.npy", image.detach().cpu().numpy(), allow_pickle=False)
+        channel.sendall(b"E")
+        if channel.recv(1) != b"R":
+            raise RuntimeError("SAA+ host encoder failed.")
+        result = np.load(output / "embedding.npy", allow_pickle=False)
+        return torch.from_numpy(result).to(device=image.device)
+
+    sam.image_encoder.forward = encode
+
+
 def run(asset, query, output):
-    if sys.version_info[:3] != (3, 9, 25):
+    if query["pinned"] and sys.version_info[:3] != (3, 9, 25):
         raise RuntimeError("SAA+ requires CPython 3.9.25 runtime.")
     import cv2
     import numpy as np
@@ -88,23 +107,26 @@ def run(asset, query, output):
     import torchvision
     import timm
 
-    if (torch.__version__ != "1.10.0+cu113" or torch.version.cuda != "11.3"
+    if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
+        raise RuntimeError("SAA+ needs one visible CUDA device with a matching GroundingDINO build.")
+    if query["pinned"] and (torch.__version__ != "1.10.0+cu113" or getattr(torch, "version").cuda != "11.3"
             or torchvision.__version__ != "0.11.1+cu113" or timm.__version__ != "0.6.13"
             or np.__version__ != "1.23.5" or cv2.__version__ != "4.7.0"
             or importlib.metadata.version("matplotlib") != "3.7.3"
             or torch.cuda.device_count() != 1 or torch.cuda.get_device_capability(0) != (8, 0)):
         raise RuntimeError("SAA+ requires its pinned dependencies and one visible sm80 GPU.")
     checked(asset / "weights/groundingdino_swint_ogc.pth", query["grounding_sha256"])
+    checked(asset / "weights/sam_vit_h_4b8939.pth", query["sam_sha256"])
     source = asset / "source"
     sys.path[:0] = [str(source), str(source / "GroundingDINO"), str(source / "SAM")]
-    import groundingdino
+    groundingdino = import_module("groundingdino")
     extension, = (asset / "extension").glob("_C*.so")
     groundingdino.__path__.append(str(extension.parent))
-    from groundingdino import _C
-    import SAA
+    _C = import_module("groundingdino._C")
+    SAA = import_module("SAA")
 
-    if (Path(_C.__file__).resolve() != extension.resolve()
-            or Path(sys.modules[SAA.Model.__module__].__file__).resolve() != source / "SAA/model.py"):
+    if (Path(_C.__file__ or "").resolve() != extension.resolve()
+            or Path(sys.modules[SAA.Model.__module__].__file__ or "").resolve() != source / "SAA/model.py"):
         raise RuntimeError("SAA+ did not import the bound author source and compiled extension.")
 
     os.chdir(asset / "weights")
@@ -112,11 +134,18 @@ def run(asset, query, output):
                            dict(torch=torch, np=np, random=random))
     seed(111)
     loads = {}
+    sam_modules = []
+    channel = None
+    if "encoder_fd" in query:
+        import socket
+        channel = socket.socket(fileno=query["encoder_fd"])
     original_load = torch.nn.Module.load_state_dict
 
     def observe(module, incoming, *args, **kwargs):
         result = original_load(module, incoming, *args, **kwargs)
         name = type(module).__name__
+        if name == "Sam":
+            sam_modules.append(module)
         if name in ("GroundingDINO", "Sam"):
             actual = module.state_dict()
             shared = actual.keys() & incoming.keys()
@@ -137,6 +166,9 @@ def run(asset, query, output):
         )
     if loads != {"GroundingDINO": (940, 939, [], ["label_enc.weight"]), "Sam": (594, 594, [], [])}:
         raise RuntimeError(f"SAA+ load coverage changed: {loads}")
+    if channel is not None:
+        sam, = sam_modules
+        connect_encoder(sam, channel, output)
     dataset, category = query["dataset"], query["category"]
     prompts = SAA.build_general_prompts(category) + SAA.manul_prompts[dataset][category]
     properties = SAA.property_prompts[dataset][category]
@@ -166,18 +198,21 @@ def run(asset, query, output):
     del consumed, weights
 
     provenance, anomalies, similarities, target_maps = [], [], [], []
-    for row in query["rows"]:
+    for index, row in enumerate(query["rows"]):
         image = cv2.imread(str(checked(Path(row["image"]), row["image_sha256"])), cv2.IMREAD_COLOR)
         if image is None:
             raise ValueError(f"Could not decode SAA+ image {row['image']}")
         if row["mask"] is None:
-            mask = np.zeros((image.shape[0], image.shape[0]), dtype=np.float64)
+            mask = np.zeros(image.shape[:2], dtype=np.float64)
         else:
             mask = cv2.imread(str(checked(Path(row["mask"]), row["mask_sha256"])), cv2.IMREAD_GRAYSCALE)
             if mask is None:
                 raise ValueError(f"Could not decode SAA+ mask {row['mask']}")
             mask[mask > 0] = 255
         anomaly, similarity = predict_maps(model, image)
+        if channel is not None:
+            channel.sendall(b"D")
+        np.savez(output / f"raw-{index:04d}.npz", anomaly=anomaly, similarity=similarity)
         # Resize each map before stacking to limit peak memory.
         anomalies.append(cv2.resize(anomaly, (400, 400), interpolation=cv2.INTER_CUBIC))
         similarities.append(cv2.resize(similarity, (400, 400), interpolation=cv2.INTER_CUBIC))
@@ -187,6 +222,8 @@ def run(asset, query, output):
                                raw_label=array_digest(np.int64(row["label"])),
                                raw_anomaly=array_digest(anomaly), raw_similarity=array_digest(similarity)))
 
+    if channel is not None:
+        channel.close()
     projection = normalize_category(anomalies, similarities)
     for i, (row, raw_digests) in enumerate(zip(query["rows"], provenance)):
         final = dict(final_anomaly=projection["anomaly_maps"][i],

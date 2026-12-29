@@ -1364,7 +1364,7 @@ def main():
             elapsed = time.time() - t0
 
             if metrics:
-                cat_result = dict(metrics)  # store all parsed metrics
+                cat_result = dict(metrics, config=os.path.relpath(config_path, ROOT))  # store all parsed metrics
                 cat_result['time'] = round(elapsed, 1)
                 if args.protocol:
                     cat_result['protocol'] = args.protocol
@@ -1388,7 +1388,7 @@ def main():
             except ImportError:
                 pass
 
-        def _compute_average(selected_categories):
+        def _compute_average(selected_categories, method=method):
             avg = {}
             num = 0
             selected_results = [

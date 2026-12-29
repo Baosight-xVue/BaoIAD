@@ -13,7 +13,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 from functools import partial
 from typing import Union
-from mmengine.model import BaseModel
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.registry import MODELS
 from baoiad.models.backbones.vitad_backbone import VisionTransformer, trunc_normal_

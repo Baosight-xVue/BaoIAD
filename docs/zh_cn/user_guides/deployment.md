@@ -21,3 +21,5 @@ baoiad benchmark --help
 - [网络组件与自定义算子](network_components.md)
 - [逐图核验命令](verification.md)
 - [各方法与格式的核验记录](../../../results/deployment.csv)
+
+MuSc 作者版可导出 `backbone.visual_graph`，整类评分留在宿主端。SAA+ 作者版可导出 `sam.image_encoder`。AnoVL 使用 `baoiad.deploy.anovl_author_bundle` 的 `export_anovl` 和 `AnoVLAuthorBundle` 保留 CPU 端测试时适配。通用 CLI 的 `native_only` 不限制这个专用接口。

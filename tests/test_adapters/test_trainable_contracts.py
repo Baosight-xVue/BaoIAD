@@ -493,7 +493,7 @@ def test_fre_and_csflow_backbone_parameter_flags_are_explicitly_frozen():
         core.feature_extractor = nn.Linear(3, 3)
         # Reuse the adapter import injection to inspect actual requires_grad flags.
         from types import SimpleNamespace
-        def modules(name, feature):
+        def modules(name, feature, target=target, core=core):
             if name.endswith(".loss"):
                 return SimpleNamespace(CsFlowLoss=_FakeCSFlowLoss)
             return SimpleNamespace(**{target: lambda **kwargs: core})

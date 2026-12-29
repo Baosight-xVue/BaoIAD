@@ -2,7 +2,7 @@
 
 import json
 import os.path as osp
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from baoiad.datasets.base_ad_dataset import BaseADDataset
 from baoiad.registry import DATASETS
