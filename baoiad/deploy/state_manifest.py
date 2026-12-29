@@ -20,8 +20,10 @@ def source(root: Path, revision: str) -> dict:
     commit = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
     if commit != revision:
         raise ValueError(f"Expected {revision}, found {commit}")
+    if subprocess.run(["git", "-C", str(root), "diff", "--quiet", "HEAD", "--"]).returncode:
+        raise ValueError("The tracked source files must match the specified commit.")
     listing = subprocess.check_output(["git", "-C", str(root), "ls-files", "-z"]).decode().split("\0")
-    files = [dict(path=n, **bind(root / n)) for n in sorted(listing) if n and (root / n).is_file()]
+    files = [dict(path=n, **bind(root / n)) for n in sorted(listing) if n]
     if not files:
         raise ValueError("No tracked files.")
     return dict(commit=commit, files=files)

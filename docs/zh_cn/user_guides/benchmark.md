@@ -35,4 +35,4 @@ python tools/benchmark_speed.py --methods patchcore,rd --gpu 0 --data-root data/
 
 先核对类别、图像数量和选模方式，再比较图像级和像素级指标。计算 AU-PRO 时还需核对假阳性率积分上限。各方法核验过的字段见[结果说明](../../../results/README.md)，指标定义见[评价指南](../../en/user_guides/evaluate_results.md)。
 
-评估和测速脚本共用默认配置选择逻辑，结果中的 `config` 记录实际配置。测速仅覆盖前向过程，部分方法使用模拟特征库。
+评估和测速脚本共用默认配置选择逻辑，结果中的 `config` 记录实际配置。单独测试一种方法时可用 `--config` 指定配置文件。测速仅覆盖前向过程，部分方法使用模拟特征库。

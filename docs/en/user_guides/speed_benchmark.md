@@ -31,6 +31,7 @@ python tools/benchmark_speed.py [OPTIONS]
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
 | `--methods` | str (required) | — | Comma-separated method slugs (e.g. `patchcore,rd,efficientad`). No `all` shortcut — list the methods explicitly. |
+| `--config` | path | automatic | Override the default config when timing a single method. |
 | `--gpu` | int | `0` | CUDA device index for inference. |
 | `--data-root` | str | `data/mvtec_ad` | Path to the MVTec AD dataset root. Must contain per-category subdirectories with `test/good/` and at least one defect subdirectory. |
 | `--output` | str (required) | — | Path to write the JSON results file. Parent directories are created automatically. |

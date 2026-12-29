@@ -193,8 +193,8 @@ def _setup_dummy_banks(model, device):
             pass
 
 
-def benchmark_one(method, data_root, device, warmup=10, runs=100):
-    cfg_path = find_config(method)
+def benchmark_one(method, data_root, device, warmup=10, runs=100, config=None):
+    cfg_path = config or find_config(method)
     if cfg_path is None:
         print(f"[SKIP] {method}: no config found")
         return None
@@ -281,12 +281,12 @@ def benchmark_one(method, data_root, device, warmup=10, runs=100):
     return result
 
 
-def _benchmark_methods(methods, data_root, device, warmup, runs):
+def _benchmark_methods(methods, data_root, device, warmup, runs, config=None):
     """Run each method while the caller owns checkpoint policy scope."""
     results = []
     for method in methods:
         try:
-            result = benchmark_one(method, data_root, device, warmup, runs)
+            result = benchmark_one(method, data_root, device, warmup, runs, config=config)
             if result:
                 results.append(result)
         except Exception as exc:
@@ -298,6 +298,7 @@ def _benchmark_methods(methods, data_root, device, warmup, runs):
 def main():
     parser = argparse.ArgumentParser(description='Benchmark BaoIAD inference speed')
     parser.add_argument('--methods', required=True, help='Comma-separated method names')
+    parser.add_argument('--config', help='Explicit config for a single method')
     parser.add_argument('--gpu', type=int, default=0)
     parser.add_argument('--data-root', default='data/mvtec_ad')
     parser.add_argument('--output', required=True)
@@ -322,11 +323,14 @@ def main():
     device = torch.device(f'cuda:{args.gpu}')
     methods = [m.strip() for m in args.methods.split(',') if m.strip()]
 
+    if args.config is not None and (len(methods) != 1 or not os.path.isfile(args.config)):
+        parser.error('--config requires one method and an existing configuration file')
+
     from baoiad.checkpoint import checkpoint_loading_policy
 
     with checkpoint_loading_policy(args.trusted_checkpoint):
         results = _benchmark_methods(
-            methods, args.data_root, device, args.warmup, args.runs
+            methods, args.data_root, device, args.warmup, args.runs, config=args.config
         )
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)

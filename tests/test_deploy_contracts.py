@@ -105,3 +105,25 @@ def test_source_manifest_rejects_untrusted_bytes(tmp_path, monkeypatch):
     path.write_bytes(b'{}')
     with pytest.raises(ValueError, match='digest'):
         sm.check_manifest(path, spec['previous_sha256'])
+
+
+def test_source_inventory_rejects_local_changes(tmp_path):
+    import hashlib
+    import subprocess
+    from baoiad.deploy.state_manifest import build
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(tmp_path), *args], text=True).strip()
+
+    git("init", "-q")
+    file = tmp_path / "model.py"
+    file.write_bytes(b"pass")
+    git("add", "model.py")
+    git("-c", "user.email=test@example.org", "-c", "user.name=Test", "commit", "-qm", "test")
+    spec = {"checkout": ".", "commit": git("rev-parse", "HEAD")}
+    assert build("source", spec, tmp_path)["files"] == [
+        {"path": "model.py", "bytes": 4, "sha256": hashlib.sha256(b"pass").hexdigest()}
+    ]
+    file.write_bytes(b"edit")
+    with pytest.raises(ValueError, match="tracked source"):
+        build("source", spec, tmp_path)
