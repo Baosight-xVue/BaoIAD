@@ -29,7 +29,7 @@ from sklearn.cluster import KMeans
 from baoiad.checkpoint import load_checkpoint as load_baoiad_checkpoint
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.registry import MODELS
-from baoiad.models.base_ad_model import VisionLanguageADModel
+from baoiad.models.base_ad_model import VisionLanguageADModel, TotalLossMixin
 from baoiad.models.losses.dice_loss import BinaryDiceLoss as AdaCLIPBinaryDiceLoss
 
 logger = logging.getLogger(__name__)
@@ -1133,7 +1133,7 @@ class AdaCLIP(nn.Module):
 # ---------------------------------------------------------------------------
 
 @MODELS.register_module(force=True)
-class AdaCLIPDetector(VisionLanguageADModel):
+class AdaCLIPDetector(TotalLossMixin, VisionLanguageADModel):
     """AdaCLIP: Adapting CLIP with Hybrid Learnable Prompts for Zero-Shot AD.
 
     This is the BaoIAD wrapper for the AdaCLIP model, following MMEngine conventions.

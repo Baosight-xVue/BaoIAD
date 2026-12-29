@@ -857,3 +857,104 @@ def test_omitted_constructor_pretraining_defaults_are_disabled_recursively():
     assert config["backbone"]["pre_trained"] is False
     assert config["backbone"]["weights"] is None
     assert "pretrained" not in config["backbone"]
+
+
+@pytest.mark.parametrize("by_path", [True, False])
+@pytest.mark.parametrize("deferred", [True, False])
+def test_native_reorders_identified_predictions(by_path, deferred):
+    class Model:
+        requires_full_test_postprocess = deferred
+
+        def test_step(self, batch):
+            return [_Sample(pred_score=0.) for _ in batch] if deferred else self.score_all()
+
+        def score_all(self):
+            if by_path:
+                return [_Sample(img_path="./b.png", pred_score=1.), _Sample(img_path="a.png", pred_score=2.)]
+            return [dict(input_id="b", pred_score=1.), dict(input_id="a", pred_score=2.)]
+
+    native = _native(bound_cls_name="bottle")
+    native.model = Model()
+    inputs = [dict(img_path="a.png", input_id="a"), dict(img_path="b.png", input_id="b")]
+    outputs = native.predict(inputs, batch_size=2)
+    assert [(row["input_id"], row["pred_score"]) for row in outputs] == [("a", 2.), ("b", 1.)]
+
+
+@pytest.mark.parametrize("bad", [
+    {"input_id": "b"},
+    {"input_id": "a", "img_path": "b.png"},
+    {"img_path": "b.png"},
+])
+def test_native_does_not_replace_conflicting_identity(bad):
+    with pytest.raises(ValueError, match="input_id|img_path"):
+        _prediction_dict(dict(pred_score=0., **bad), {"input_id": "a", "img_path": "a.png"})
+
+
+def test_native_rejects_duplicate_prediction_ids():
+    native = _native()
+    native.model.test_step = lambda batch: [dict(input_id="a", pred_score=0.) for _ in batch]
+    inputs = [dict(img_path="a.png", input_id="a"), dict(img_path="b.png", input_id="b")]
+    with pytest.raises(ValueError, match="input_id"):
+        native.predict(inputs, batch_size=2)
+
+
+def test_native_carries_visit_ids_through_packed_samples():
+    from baoiad.structures import ADDataSample
+
+    native = _native()
+    native.pipeline = lambda data: {
+        "inputs": data["gt_label"],
+        "data_samples": ADDataSample(metainfo={"img_path": data["img_path"]}),
+    }
+
+    def predict(batch):
+        for entry in batch:
+            entry["data_samples"].pred_score = entry["inputs"]
+        return [entry["data_samples"] for entry in reversed(batch)]
+
+    native.model.test_step = predict
+    visits = [dict(img_path="a.png", input_id=f"visit:{i}", gt_label=i) for i in range(2)]
+    rows = native.predict(visits, batch_size=2)
+    assert [(r["input_id"], r["pred_score"]) for r in rows] == [("visit:0", 0), ("visit:1", 1)]
+
+
+@pytest.mark.parametrize("tensor", [False, True])
+def test_grouped_maps_survive_cross_batch_buffer_reuse(tensor):
+    import torch
+
+    class Group:
+        requires_full_test_postprocess = True
+
+        def __init__(self):
+            self.buffer = torch.zeros(1, 1) if tensor else np.zeros((1, 1))
+            self.rows = []
+
+        def test_step(self, batch):
+            self.buffer[...] = len(self.rows) + 1
+            data = dict(pred_score=0., pred_anomaly_map=self.buffer)
+            row = _Sample(**data) if tensor else data
+            self.rows.append(row)
+            return [row]
+
+        def score_all(self):
+            for item in self.rows:
+                if tensor:
+                    item.pred_score = 3.
+                else:
+                    item["pred_score"] = 3.
+
+    native = _native(bound_cls_name="bottle")
+    native.model = Group()
+    rows = native.predict([{"img_path": "a.png"}, {"img_path": "b.png"}], batch_size=1)
+    assert [item["pred_score"] for item in rows] == [3., 3.]
+    assert [item["pred_anomaly_map"].item() for item in rows] == [1., 2.]
+
+
+def test_grouped_model_must_return_distinct_samples():
+    native = _native(bound_cls_name="bottle")
+    native.model.requires_full_test_postprocess = True
+    native.model.score_all = lambda: None
+    sample = _Sample(pred_score=0.)
+    native.model.test_step = lambda batch: [sample]
+    with pytest.raises(ValueError, match="reused"):
+        native.predict([{"img_path": "a.png"}, {"img_path": "b.png"}], batch_size=1)

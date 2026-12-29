@@ -25,9 +25,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from baoiad.checkpoint import load_checkpoint as load_baoiad_checkpoint
-from baoiad.models.base_ad_model import VisionLanguageADModel
+from baoiad.models.base_ad_model import VisionLanguageADModel, TotalLossMixin
 
-from baoiad.models.predict_utils import build_predict_results
+from baoiad.models.predict_utils import build_predict_results, gaussian_blur_bchw
 from baoiad.registry import MODELS
 
 
@@ -40,20 +40,6 @@ def _resolve_reference_root(reference_root: str) -> str:
     if os.path.isabs(reference_root):
         return reference_root
     return os.path.abspath(os.path.join(_project_root(), reference_root))
-
-
-def _gaussian_blur_bchw(x: torch.Tensor, sigma: float) -> torch.Tensor:
-    if sigma <= 0:
-        return x
-    radius = max(int(round(4 * sigma)), 1)
-    kernel_size = 2 * radius + 1
-    coord = torch.arange(kernel_size, device=x.device, dtype=x.dtype) - radius
-    kernel_1d = torch.exp(-(coord ** 2) / (2 * sigma * sigma))
-    kernel_1d = kernel_1d / kernel_1d.sum()
-    kernel_2d = torch.outer(kernel_1d, kernel_1d)
-    kernel = kernel_2d.view(1, 1, kernel_size, kernel_size).repeat(
-        x.shape[1], 1, 1, 1)
-    return F.conv2d(x, kernel, padding=radius, groups=x.shape[1])
 
 
 def _tensor_to_scalar_label(value) -> int:
@@ -121,7 +107,7 @@ def _masks_from_samples(
 
 
 @MODELS.register_module(force=True)
-class AnomalyCLIPOfficialDetector(VisionLanguageADModel):
+class AnomalyCLIPOfficialDetector(TotalLossMixin, VisionLanguageADModel):
     """Official AnomalyCLIP detector for strict alignment work."""
 
     def __init__(
@@ -450,7 +436,7 @@ class AnomalyCLIPOfficialDetector(VisionLanguageADModel):
                 )
 
             if self.gaussian_sigma > 0:
-                score_map = _gaussian_blur_bchw(score_map, self.gaussian_sigma)
+                score_map = gaussian_blur_bchw(score_map, self.gaussian_sigma)
 
             if isinstance(inputs, (list, tuple)):
                 out_h, out_w = inputs[0].shape[-2:]

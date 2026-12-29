@@ -11,7 +11,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from mmengine.optim import OptimWrapperDict
-from baoiad.models.predict_utils import build_predict_results
+from baoiad.models.predict_utils import (
+    build_predict_results,
+    scipy_gaussian_blur_bchw as _gaussian_blur_bchw,
+)
 from baoiad.registry import MODELS
 from baoiad.models.base_ad_model import KnowledgeDistillationADModel
 
@@ -384,20 +387,6 @@ def generate_noised_image(img_tensor):
         noise_patch = torch.from_numpy(noise_patch * 0.2).to(img_tensor.device, img_tensor.dtype)
         img_noise[b, :, start_h:start_h + h_noise, start_w:start_w + w_noise] += noise_patch
     return img_noise
-
-
-def _gaussian_blur_bchw(x: torch.Tensor, sigma: float) -> torch.Tensor:
-    """Apply scipy gaussian_filter per sample/channel, matching official RD++."""
-    if sigma <= 0:
-        return x
-    from scipy.ndimage import gaussian_filter
-
-    x_np = x.detach().float().cpu().numpy()
-    for batch_index in range(x_np.shape[0]):
-        for channel_index in range(x_np.shape[1]):
-            x_np[batch_index, channel_index] = gaussian_filter(
-                x_np[batch_index, channel_index], sigma=float(sigma))
-    return torch.from_numpy(x_np).to(device=x.device, dtype=x.dtype)
 
 
 def _official_rdpp_loss(feats_t, feats_s) -> torch.Tensor:

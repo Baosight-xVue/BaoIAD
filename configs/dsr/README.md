@@ -1,15 +1,15 @@
 ## DSR
 
-> DSR: A Dual Subspace Re-projection Network for Surface Anomaly Detection
-
-- **Paper**: [publication](https://arxiv.org/abs/2208.01521)
-- **Implementation source**: [upstream repository](https://github.com/open-edge-platform/anomalib); revision: `4f6af1acb0ee7b81f54cda036dd9f1c27f63b69a`
+- **Paper**: [DSR -- A dual subspace re-projection network for surface anomaly detection](https://arxiv.org/abs/2208.01521)
+- **Implementation source**: [open-edge-platform/anomalib](https://github.com/open-edge-platform/anomalib) (`4f6af1acb0ee7b81f54cda036dd9f1c27f63b69a`)
 - **Category**: Reconstruction
-- **Backbone**: AE + Subspace
+- **Backbone**: Two-scale vector-quantized autoencoder
 
-DSR uses a dual subspace re-projection network that projects features onto normal and anomaly subspaces. The method learns two complementary subspaces — one capturing normal patterns and one capturing anomaly patterns — and detects anomalies via the re-projection residual. During training, the dual subspace is learned from normal features using a reconstruction objective. At inference, the residual from re-projecting test features onto the normal subspace serves as the anomaly score.
+DSR reconstructs images from quantized features at two resolutions. The segmentation
+network produces a coarse probability map, which a second network refines for
+localization. The image score comes from the peak of the smoothed coarse map.
 
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|
@@ -20,8 +20,8 @@ The [author-release config](dsr_author_release_mvtec.py) evaluates the original
 six released components. It uses OpenCV BGR input, the coarse 21×21 pooled
 image score, and the center 224×224 crop of the refined map. Use author source
 revision `672bfb81434fd2a6c5ef00db858cef8834c54f28` on `PYTHONPATH` and extract
-the original checkpoint archive before conversion. For example, from the
-BaoIAD checkout:
+the original checkpoint archive before conversion. Run these commands from
+the BaoIAD checkout.
 
 ```sh
 export PYTHONPATH="/path/to/DSR_anomaly_detection:$PWD:${PYTHONPATH}"

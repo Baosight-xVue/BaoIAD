@@ -1,15 +1,16 @@
 ## DRAEM
 
-> DRAEM -- A discriminatively trained reconstruction embedding for surface anomaly detection
-
-- **Paper**: [publication](https://arxiv.org/abs/2108.07610)
-- **Implementation source**: [upstream repository](https://github.com/VitjanZ/DRAEM); revision: `2dbf67397ab5c10a1494e5ae70ab59a25d7c35ef`
+- **Paper**: [DRAEM -- A discriminatively trained reconstruction embedding for surface anomaly detection](https://arxiv.org/abs/2108.07610)
+- **Implementation source**: [VitjanZ/DRAEM](https://github.com/VitjanZ/DRAEM) (`2dbf67397ab5c10a1494e5ae70ab59a25d7c35ef`)
 - **Category**: Reconstruction
-- **Backbone**: AE
+- **Backbone**: Convolutional autoencoder
 
-DRAEM trains a reconstruction network alongside a discriminative network for anomaly detection. The reconstructor restores normal appearance from potentially anomalous inputs, while the discriminator compares the reconstructed and original images to localize anomalies. During training, synthetic anomalies are generated using Perlin noise and DTD textures, and both networks are trained on these augmented samples. At inference, the discriminator outputs a pixel-level anomaly map by comparing the reconstructed and original images.
+DRAEM learns to reconstruct clean images from examples with synthetic defects. A
+segmentation network sees both the input and its reconstruction and predicts a
+defect probability at each pixel. Local averaging followed by a spatial maximum
+gives the image score.
 
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|

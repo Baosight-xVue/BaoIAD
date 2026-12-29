@@ -29,7 +29,7 @@ from PIL import Image, ImageEnhance, ImageOps
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.registry import MODELS
 from baoiad.runtime import OfflineModeError
-from baoiad.models.base_ad_model import ReconstructionADModel
+from baoiad.models.base_ad_model import ReconstructionADModel, TotalLossMixin
 from baoiad.utils.dtd import download_dtd as _download_dtd
 
 logger = logging.getLogger(__name__)
@@ -713,7 +713,7 @@ class AnomalyGenerator:
 # ==================== MemSeg Detector ====================
 
 @MODELS.register_module(force=True)
-class MemSegDetector(ReconstructionADModel):
+class MemSegDetector(TotalLossMixin, ReconstructionADModel):
     """MemSeg: Memory-based Segmentation for Anomaly Detection.
 
     Args:
@@ -777,6 +777,13 @@ class MemSegDetector(ReconstructionADModel):
         self.focal_weight = focal_weight
 
         # Anomaly generation settings
+        self._generator_settings = dict(
+            structure_grid_size=structure_grid_size,
+            transparency_range=transparency_range,
+            perlin_scale=perlin_scale,
+            min_perlin_scale=min_perlin_scale,
+            perlin_noise_threshold=perlin_noise_threshold,
+        )
         self.anomaly_ratio = anomaly_ratio
         self.alternate_anomaly_sampling = alternate_anomaly_sampling
         self.require_texture_source = require_texture_source
@@ -832,11 +839,7 @@ class MemSegDetector(ReconstructionADModel):
             })
             self._anomaly_generator = AnomalyGenerator(
                 texture_source_dir=self._get_dtd_dir(),
-                structure_grid_size=8,
-                transparency_range=(0.15, 1.0),
-                perlin_scale=6,
-                min_perlin_scale=0,
-                perlin_noise_threshold=0.5,
+                **self._generator_settings,
                 use_mask=settings["use_mask"],
                 bg_threshold=settings.get("bg_threshold", 100) or 100,
                 bg_reverse=settings.get("bg_reverse", False) or False,

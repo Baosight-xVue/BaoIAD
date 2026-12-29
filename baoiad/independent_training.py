@@ -224,7 +224,7 @@ def train_fixed_last(config_path, data_root, categories, work_dir, *, offline=Fa
     plan = {'protocol': PROTOCOL, 'recipe': str(RECIPE), 'sources': _sources(), 'data_root': str(root),
             'environment': _environment(), 'categories': names, 'seed': 111, 'epochs': EPOCHS, 'selection': 'fixed_last',
             'train_images': {cat: _inventory(root, cat, 'train') for cat in names},
-            'test_history': 'MVTec AD Test was used in historical Bao experiments; this is a prospective fixed protocol.',
+            'test_history': 'MVTec AD Test was used in historical BaoIAD experiments; this is a prospective fixed protocol.',
             'threshold_policy': 'Image and pixel F1-max are descriptive Test-label threshold sweeps. This protocol defines no operating threshold.'}
     work.mkdir(parents=True, exist_ok=False)
     _write(work / 'plan.json', plan)

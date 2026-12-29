@@ -116,7 +116,7 @@ Two-stage AST (Asymmetric Student-Teacher) training.
 python tools/train_ast.py <config> [--work-dir DIR] [--resume] [--cpu] [--cfg-options KEY=VAL ...]
 ```
 
-Arguments are identical to `tools/train.py`. The script runs teacher training first, then student training with the teacher checkpoint. See [Training and Testing](train_test.md#tools-train_ast-py----two-stage-ast-training) for details.
+Arguments are identical to `tools/train.py`. The script runs teacher training first, then student training with the teacher checkpoint. See [Training and Testing](train_test.md#special-training-scripts) for details.
 
 ### tools/train_regad_strict.py
 
@@ -126,7 +126,7 @@ RegAD few-shot training with the official protocol.
 python tools/train_regad_strict.py <config> [--work-dir DIR] [--resume] [--cpu] [--cfg-options KEY=VAL ...]
 ```
 
-Arguments are identical to `tools/train.py`. Uses a custom training loop (not MMEngine Runner) for strict alignment with the official RegAD code. See [Training and Testing](train_test.md#tools-train_regad_strict-py----regad-few-shot-protocol) for details.
+Arguments are identical to `tools/train.py`. Uses a custom training loop (not MMEngine Runner) for strict alignment with the official RegAD code. See [Training and Testing](train_test.md#special-training-scripts) for details.
 
 ### tools/train_vitad_exact_order.py
 
@@ -136,7 +136,7 @@ ViTAD replay with a user-supplied, verified per-epoch sample order.
 python tools/train_vitad_exact_order.py <config> --order-file ORDER.json [--work-dir DIR] [--resume] [--cpu] [--cfg-options KEY=VAL ...]
 ```
 
-BaoIAD does not generate or distribute the official order artifact. The script exits with an error when the verified JSON is absent, then replays the supplied file through `PerEpochOrderSampler`. See [Training and Testing](train_test.md#tools-train_vitad_exact_order-py----vitad-verified-sample-order-replay) for details.
+BaoIAD does not generate or distribute the official order artifact. The script exits with an error when the verified JSON is absent, then replays the supplied file through `PerEpochOrderSampler`. See [Training and Testing](train_test.md#special-training-scripts) for details.
 
 ## Utility Scripts
 

@@ -1,21 +1,23 @@
 ## PatchCore
 
-> PatchCore: Towards Total Recall in Industrial Anomaly Detection
-
-- **Paper**: [publication](https://arxiv.org/abs/2106.08265)
+- **Paper**: [Towards Total Recall in Industrial Anomaly Detection](https://arxiv.org/abs/2106.08265)
 - **Author release reference**: [Amazon PatchCore revision `fcaa92f`](https://github.com/amazon-science/patchcore-inspection/tree/fcaa92f124fb1ad74a7acf56726decd4b27cbcad)
-- **Category**: Memory Bank
-- **Backbone**: WRN-50-2
+- **Category**: Memory bank
+- **Backbone**: Wide ResNet-50-2
 
-PatchCore builds a memory bank of core patch features from normal training data using greedy coreset subsampling for anomaly detection. The key innovation is the coreset subsampling that selects a small representative subset of patch features, reducing memory and computation while preserving detection accuracy. No model training is required — only feature extraction and coreset selection on normal images. At inference, anomaly scores are computed as the distance from each test patch feature to its nearest neighbor in the coreset memory bank, with both image-level and pixel-level scores.
+PatchCore selects a coreset of normal patch features and scores each query patch by
+its distance to the nearest stored feature. The 256 px configuration takes its image
+score from the postprocessed map. The 224 px Amazon release uses the raw patch
+distances.
 
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|
 | [`patchcore_wrn50_256_mvtec_strict.py`](patchcore_wrn50_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`patchcore_wrn50_224_mvtec_amazon_release.py`](patchcore_wrn50_224_mvtec_amazon_release.py) | Amazon WR50-224 index inference |
 | [`patchcore_wrn50_256_visa.py`](patchcore_wrn50_256_visa.py) | VisA |
+| [`patchcore_wrn50_224_mvtec_amazon_deploy.py`](patchcore_wrn50_224_mvtec_amazon_deploy.py) | Amazon deployment with a shared encoder and category-specific FAISS indexes |
 
 For the Amazon release config, run `tools/test.py` with `model.index_path`
 pointing to `nnscorer_search_index.faiss` from the matching category in the

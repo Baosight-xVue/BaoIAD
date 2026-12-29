@@ -9,7 +9,6 @@ Aligned with the official MVTec "NSA (logistic)" setting:
 - Poisson blending with class-dependent source/mixed gradients
 - ImageNet-normalized features for backbone, [0,1] images for blending
 """
-import logging
 from typing import Optional
 
 import torch
@@ -27,8 +26,6 @@ try:
 except ImportError:
     HAS_CV2 = False
     cv2 = None
-
-logger = logging.getLogger(__name__)
 
 
 def _median_filter_disk(image: np.ndarray, radius: int) -> np.ndarray:
@@ -344,130 +341,6 @@ class NSAResNetEncDec(nn.Module):
         return x
 
 
-# Pre-computed Gaussian blur kernel for smooth mask boundaries (constant)
-_SMOOTH_KSIZE = 15
-_SMOOTH_SIGMA = 4.0
-_x_coord = torch.arange(_SMOOTH_KSIZE).float() - _SMOOTH_KSIZE // 2
-_kernel_1d = torch.exp(-_x_coord ** 2 / (2 * _SMOOTH_SIGMA ** 2))
-_kernel_1d = _kernel_1d / _kernel_1d.sum()
-_SMOOTH_KERNEL = (_kernel_1d.unsqueeze(1) * _kernel_1d.unsqueeze(0)).unsqueeze(0).unsqueeze(0)
-
-
-def _generate_smooth_mask(H, W, width_bounds_pct=None, device='cpu',
-                          center_bounds=None):
-    """Generate a smooth mask for blending using random ellipses/blobs.
-
-    Uses gamma distribution for patch sizes following the original NSA paper.
-
-    Args:
-        H, W: Spatial dimensions
-        width_bounds_pct: ((h_min_pct, h_max_pct), (w_min_pct, w_max_pct))
-            Per-category bounds for patch sizes
-        device: torch device
-        center_bounds: Optional (cy_min, cy_max, cx_min, cx_max) to constrain
-            the ellipse center for guided sampling within the object region.
-
-    Returns:
-        (1, H, W) tensor with smooth mask
-    """
-    if width_bounds_pct is None:
-        width_bounds_pct = DEFAULT_WIDTH_BOUNDS
-
-    mask = np.zeros((H, W), dtype=np.float32)
-
-    gamma_shape, gamma_scale = 2.0, 0.05
-
-    min_h = int(width_bounds_pct[0][0] * H)
-    max_h = int(width_bounds_pct[0][1] * H)
-    min_w = int(width_bounds_pct[1][0] * W)
-    max_w = int(width_bounds_pct[1][1] * W)
-
-    min_h = max(min_h, H // 32)
-    min_w = max(min_w, W // 32)
-
-    rx = int(np.clip(min_w + np.random.gamma(gamma_shape, gamma_scale) * W, min_w, max_w))
-    ry = int(np.clip(min_h + np.random.gamma(gamma_shape, gamma_scale) * H, min_h, max_h))
-
-    # Determine center sampling range
-    if center_bounds is not None:
-        cy_min, cy_max, cx_min, cx_max = center_bounds
-        # Clamp to ensure ellipse stays within image
-        cx_lo = max(rx, cx_min)
-        cx_hi = min(W - rx, cx_max)
-        cy_lo = max(ry, cy_min)
-        cy_hi = min(H - ry, cy_max)
-        cx = np.random.randint(cx_lo, max(cx_lo + 1, cx_hi)) if cx_hi > cx_lo else (cx_lo + cx_hi) // 2
-        cy = np.random.randint(cy_lo, max(cy_lo + 1, cy_hi)) if cy_hi > cy_lo else (cy_lo + cy_hi) // 2
-    else:
-        cx = np.random.randint(rx, W - rx) if W > 2 * rx else W // 2
-        cy = np.random.randint(ry, H - ry) if H > 2 * ry else H // 2
-
-    y, x = np.ogrid[-cy:H - cy, -cx:W - cx]
-    ellipse = (x * x) / (rx * rx + 1e-6) + (y * y) / (ry * ry + 1e-6) <= 1
-    mask[ellipse] = 1.0
-
-    # Gaussian blur with pre-computed kernel
-    mask_t = torch.from_numpy(mask).float().unsqueeze(0).unsqueeze(0)
-    mask_t = F.conv2d(mask_t, _SMOOTH_KERNEL, padding=_SMOOTH_KSIZE // 2)
-    mask_t = torch.clamp(mask_t, 0, 1)
-    return mask_t.squeeze(0).to(device)  # (1, H, W)
-
-
-def _median_filter_2d(tensor, radius=5):
-    """Apply 2D median filter with disk-shaped kernel.
-
-    Args:
-        tensor: (1, H, W) tensor in [0, 1] range
-        radius: Disk radius for median filter
-
-    Returns:
-        Filtered tensor of same shape
-    """
-    # Convert to numpy for scipy median_filter
-    arr = tensor.squeeze(0).cpu().numpy()  # (H, W)
-
-    # Apply median filter with disk footprint
-    # scipy's footprint is a boolean array, create disk-shaped
-    y, x = np.ogrid[-radius:radius+1, -radius:radius+1]
-    footprint = (x * x + y * y) <= radius * radius
-
-    filtered = median_filter(arr, footprint=footprint)
-
-    # Convert back to tensor
-    return torch.from_numpy(filtered).float().unsqueeze(0).to(tensor.device)
-
-
-def _median_blur_binary(mask, kernel_size=5):
-    """Apply median blur to binary mask using cv2.medianBlur.
-
-    This is used for label_mask computation in NSA to remove grain
-    from the threshold operation.
-
-    Args:
-        mask: (1, H, W) tensor, expected to be binary (0 or 1)
-        kernel_size: Kernel size for median blur (must be odd)
-
-    Returns:
-        Blurred binary mask as (1, H, W) tensor
-    """
-    if not HAS_CV2:
-        # Fallback to scipy if cv2 not available
-        return _median_filter_2d(mask, radius=kernel_size // 2)
-
-    mask_np = (mask.squeeze(0).cpu().numpy() * 255).astype(np.uint8)
-    blurred = cv2.medianBlur(mask_np, kernel_size)
-    return torch.from_numpy(blurred.astype(np.float32) / 255.0).unsqueeze(0).to(mask.device)
-
-
-def _make_disk_footprint(radius):
-    y, x = np.ogrid[-radius:radius + 1, -radius:radius + 1]
-    return (x * x + y * y) <= radius * radius
-
-
-def _median_filter_numpy(arr: np.ndarray, radius: int = 5) -> np.ndarray:
-    return median_filter(arr, footprint=_make_disk_footprint(radius))
-
-
 def _tensor_to_uint8_hwc(image: torch.Tensor) -> np.ndarray:
     arr = image.detach().cpu().clamp(0, 1).permute(1, 2, 0).numpy()
     return np.uint8(np.round(arr * 255.0))
@@ -494,27 +367,11 @@ def _official_patch_ex(
     intensity_logistic_params,
     num_patches: int,
     resize_bounds,
+    median_filter_radius: int = 5,
 ):
     """Reference-aligned copy of NSA `patch_ex` for HWC uint8 RGB images."""
-    same = False
-    shift = True
-    resize = True
-    tol = 1
-    gamma_params = DEFAULT_GAMMA_PARAMS
-    verbose = False
-    num_ellipses = None
-    cutpaste_patch_generation = False
-
-    if cutpaste_patch_generation:
-        width_bounds_pct = None
-        resize = False
-        skip_background = None
-        min_overlap_pct = None
-        min_object_pct = None
-        gamma_params = None
-        num_patches = 1
-
-    ima_src = ima_dest.copy() if same or (ima_src is None) else ima_src
+    if ima_src is None:
+        ima_src = ima_dest.copy()
 
     if skip_background is not None:
         if isinstance(skip_background, tuple):
@@ -532,40 +389,17 @@ def _official_patch_ex(
 
     mask = np.zeros_like(ima_dest[..., 0:1])
     patchex = ima_dest.copy()
-    coor_min_dim1, coor_max_dim1 = mask.shape[0] - 1, 0
-    coor_min_dim2, coor_max_dim2 = mask.shape[1] - 1, 0
-
-    factor = 1
     for i in range(num_patches):
         if i == 0 or np.random.randint(2) > 0:
-            patchex, ((_coor_min_dim1, _coor_max_dim1), (_coor_min_dim2, _coor_max_dim2)), patch_mask = _official_single_patch(
-                patchex,
-                ima_src,
-                dest_object_mask,
-                src_object_mask,
-                mode,
-                label_mode,
-                shift,
-                resize,
-                width_bounds_pct,
-                gamma_params,
-                min_object_pct,
-                min_overlap_pct,
-                factor,
-                resize_bounds,
-                num_ellipses,
-                verbose,
-                cutpaste_patch_generation,
+            patchex, ((y0, y1), (x0, x1)), patch_mask = _official_single_patch(
+                patchex, ima_src, dest_object_mask, src_object_mask, mode,
+                width_bounds_pct, min_object_pct, min_overlap_pct, resize_bounds,
             )
             if patch_mask is not None:
-                mask[_coor_min_dim1:_coor_max_dim1, _coor_min_dim2:_coor_max_dim2] = patch_mask
-                coor_min_dim1 = min(coor_min_dim1, _coor_min_dim1)
-                coor_max_dim1 = max(coor_max_dim1, _coor_max_dim1)
-                coor_min_dim2 = min(coor_min_dim2, _coor_min_dim2)
-                coor_max_dim2 = max(coor_max_dim2, _coor_max_dim2)
+                mask[y0:y1, x0:x1] = patch_mask
 
     label_mask = np.uint8(
-        np.mean(np.abs(1.0 * mask * ima_dest - 1.0 * mask * patchex), axis=-1, keepdims=True) > tol
+        np.mean(np.abs(1.0 * mask * ima_dest - 1.0 * mask * patchex), axis=-1, keepdims=True) > 1
     )
     label_mask[..., 0] = cv2.medianBlur(label_mask[..., 0], 5)
 
@@ -576,7 +410,7 @@ def _official_patch_ex(
             axis=-1,
             keepdims=True,
         )
-        label[..., 0] = _median_filter_disk(label[..., 0], radius=5)
+        label[..., 0] = _median_filter_disk(label[..., 0], radius=median_filter_radius)
         if label_mode == 'logistic-intensity':
             label = label_mask / (1 + np.exp(-k * (label - x0)))
     elif label_mode == 'binary':
@@ -593,22 +427,11 @@ def _official_single_patch(
     dest_object_mask: Optional[np.ndarray],
     src_object_mask: Optional[np.ndarray],
     mode: int,
-    label_mode: str,
-    shift: bool,
-    resize: bool,
     width_bounds_pct,
-    gamma_params,
     min_object_pct: Optional[float],
     min_overlap_pct: Optional[float],
-    factor: float,
     resize_bounds,
-    num_ellipses,
-    verbose: bool,
-    cutpaste_patch_generation: bool,
 ):
-    if cutpaste_patch_generation:
-        raise NotImplementedError('cutpaste_patch_generation is not used for NSA alignment.')
-
     skip_background = (src_object_mask is not None) and (dest_object_mask is not None)
     dims = np.array(ima_dest.shape)
     min_width_dim1 = (width_bounds_pct[0][0] * dims[0]).round().astype(int)
@@ -616,13 +439,9 @@ def _official_single_patch(
     min_width_dim2 = (width_bounds_pct[1][0] * dims[1]).round().astype(int)
     max_width_dim2 = (width_bounds_pct[1][1] * dims[1]).round().astype(int)
 
-    if gamma_params is not None:
-        shape, scale, lower_bound = gamma_params
-        patch_width_dim1 = int(np.clip((lower_bound + np.random.gamma(shape, scale)) * dims[0], min_width_dim1, max_width_dim1))
-        patch_width_dim2 = int(np.clip((lower_bound + np.random.gamma(shape, scale)) * dims[1], min_width_dim2, max_width_dim2))
-    else:
-        patch_width_dim1 = np.random.randint(min_width_dim1, max_width_dim1)
-        patch_width_dim2 = np.random.randint(min_width_dim2, max_width_dim2)
+    shape, scale, lower_bound = DEFAULT_GAMMA_PARAMS
+    patch_width_dim1 = int(np.clip((lower_bound + np.random.gamma(shape, scale)) * dims[0], min_width_dim1, max_width_dim1))
+    patch_width_dim2 = int(np.clip((lower_bound + np.random.gamma(shape, scale)) * dims[1], min_width_dim2, max_width_dim2))
 
     found_patch = False
     attempts = 0
@@ -635,49 +454,28 @@ def _official_single_patch(
         coor_max_dim1 = np.clip(center_dim1 + patch_width_dim1, 0, dims[0])
         coor_max_dim2 = np.clip(center_dim2 + patch_width_dim2, 0, dims[1])
 
-        if num_ellipses is not None:
-            ellipse_min_dim1 = min_width_dim1
-            ellipse_min_dim2 = min_width_dim2
-            ellipse_max_dim1 = max(min_width_dim1 + 1, patch_width_dim1 // 2)
-            ellipse_max_dim2 = max(min_width_dim2 + 1, patch_width_dim2 // 2)
-            patch_mask = np.zeros((coor_max_dim1 - coor_min_dim1, coor_max_dim2 - coor_min_dim2), dtype=np.uint8)
-            x = np.arange(patch_mask.shape[0]).reshape(-1, 1)
-            y = np.arange(patch_mask.shape[1]).reshape(1, -1)
-            for _ in range(num_ellipses):
-                theta = np.random.uniform(0, np.pi)
-                x0 = np.random.randint(0, patch_mask.shape[0])
-                y0 = np.random.randint(0, patch_mask.shape[1])
-                a = np.random.randint(ellipse_min_dim1, ellipse_max_dim1)
-                b = np.random.randint(ellipse_min_dim2, ellipse_max_dim2)
-                ellipse = (((x - x0) * np.cos(theta) + (y - y0) * np.sin(theta)) / a) ** 2 + (((x - x0) * np.sin(theta) + (y - y0) * np.cos(theta)) / b) ** 2 <= 1
-                patch_mask |= ellipse
-            patch_mask = patch_mask[..., None]
-        else:
-            patch_mask = np.ones((coor_max_dim1 - coor_min_dim1, coor_max_dim2 - coor_min_dim2, 1), dtype=np.uint8)
+        patch_mask = np.ones((coor_max_dim1 - coor_min_dim1, coor_max_dim2 - coor_min_dim2, 1), dtype=np.uint8)
 
         if skip_background:
             background_area = np.sum(patch_mask & src_object_mask[coor_min_dim1:coor_max_dim1, coor_min_dim2:coor_max_dim2])
-            patch_area = np.sum(patch_mask) if num_ellipses is not None else patch_mask.shape[0] * patch_mask.shape[1]
+            patch_area = patch_mask.shape[0] * patch_mask.shape[1]
             found_patch = (background_area / max(patch_area, 1) > min_object_pct)
         else:
             found_patch = True
         attempts += 1
         if attempts == 200:
-            if verbose:
-                logger.warning('No suitable patch found.')
             return ima_dest.copy(), ((0, 0), (0, 0)), None
 
     src = ima_src[coor_min_dim1:coor_max_dim1, coor_min_dim2:coor_max_dim2]
     height, width, _ = src.shape
-    if resize:
-        lb, ub = resize_bounds
-        scale = np.clip(np.random.normal(1, 0.5), lb, ub)
-        new_height = np.clip(scale * height, min_width_dim1, max_width_dim1)
-        new_width = np.clip(int(new_height / height * width), min_width_dim2, max_width_dim2)
-        new_height = np.clip(int(new_width / width * height), min_width_dim1, max_width_dim1)
-        src = cv2.resize(src, (new_width, new_height))
-        height, width, _ = src.shape
-        patch_mask = cv2.resize(patch_mask[..., 0], (width, height))[..., None]
+    lb, ub = resize_bounds
+    scale = np.clip(np.random.normal(1, 0.5), lb, ub)
+    new_height = np.clip(scale * height, min_width_dim1, max_width_dim1)
+    new_width = np.clip(int(new_height / height * width), min_width_dim2, max_width_dim2)
+    new_height = np.clip(int(new_width / width * height), min_width_dim1, max_width_dim1)
+    src = cv2.resize(src, (new_width, new_height))
+    height, width, _ = src.shape
+    patch_mask = cv2.resize(patch_mask[..., 0], (width, height))[..., None]
 
     if skip_background:
         src_object_mask = cv2.resize(
@@ -685,41 +483,37 @@ def _official_single_patch(
             (width, height),
         )[..., None]
 
-    if shift:
-        found_center = False
-        attempts = 0
-        while not found_center:
-            center_dim1 = np.random.randint(height // 2 + 1, ima_dest.shape[0] - height // 2 - 1)
-            center_dim2 = np.random.randint(width // 2 + 1, ima_dest.shape[1] - width // 2 - 1)
-            coor_min_dim1, coor_max_dim1 = center_dim1 - height // 2, center_dim1 + (height + 1) // 2
-            coor_min_dim2, coor_max_dim2 = center_dim2 - width // 2, center_dim2 + (width + 1) // 2
+    found_center = False
+    attempts = 0
+    while not found_center:
+        center_dim1 = np.random.randint(height // 2 + 1, ima_dest.shape[0] - height // 2 - 1)
+        center_dim2 = np.random.randint(width // 2 + 1, ima_dest.shape[1] - width // 2 - 1)
+        coor_min_dim1, coor_max_dim1 = center_dim1 - height // 2, center_dim1 + (height + 1) // 2
+        coor_min_dim2, coor_max_dim2 = center_dim2 - width // 2, center_dim2 + (width + 1) // 2
 
-            if skip_background:
-                src_and_dest = dest_object_mask[coor_min_dim1:coor_max_dim1, coor_min_dim2:coor_max_dim2] & src_object_mask & patch_mask
-                src_mask_sum = np.sum(src_object_mask)
-                found_center = (
-                    src_mask_sum / max(patch_mask.shape[0] * patch_mask.shape[1], 1) > min_object_pct
-                    and np.sum(src_and_dest) / max(src_mask_sum, 1) > min_overlap_pct
-                )
-            else:
-                found_center = True
-            attempts += 1
-            if attempts == 200:
-                if verbose:
-                    logger.warning('No suitable center found. Dims were: %d %d', width, height)
-                return ima_dest.copy(), ((0, 0), (0, 0)), None
+        if skip_background:
+            src_and_dest = dest_object_mask[coor_min_dim1:coor_max_dim1, coor_min_dim2:coor_max_dim2] & src_object_mask & patch_mask
+            src_mask_sum = np.sum(src_object_mask)
+            found_center = (
+                src_mask_sum / max(patch_mask.shape[0] * patch_mask.shape[1], 1) > min_object_pct
+                and np.sum(src_and_dest) / max(src_mask_sum, 1) > min_overlap_pct
+            )
+        else:
+            found_center = True
+        attempts += 1
+        if attempts == 200:
+            return ima_dest.copy(), ((0, 0), (0, 0)), None
 
     if skip_background:
         patch_mask &= src_object_mask | dest_object_mask[coor_min_dim1:coor_max_dim1, coor_min_dim2:coor_max_dim2]
 
     if mode in [CV2_NORMAL_CLONE, CV2_MIXED_CLONE]:
-        int_factor = np.uint8(np.ceil(factor * 255))
         if skip_background:
-            patch_mask_scaled = int_factor * (
+            patch_mask_scaled = np.uint8(255) * (
                 patch_mask | ((1 - src_object_mask) & (1 - dest_object_mask[coor_min_dim1:coor_max_dim1, coor_min_dim2:coor_max_dim2]))
             )
         else:
-            patch_mask_scaled = int_factor * patch_mask
+            patch_mask_scaled = np.uint8(255) * patch_mask
         patch_mask_scaled[0], patch_mask_scaled[-1], patch_mask_scaled[:, 0], patch_mask_scaled[:, -1] = 0, 0, 0, 0
         center = (
             coor_max_dim2 - (coor_max_dim2 - coor_min_dim2) // 2,
@@ -730,51 +524,11 @@ def _official_single_patch(
         try:
             patchex = cv2.seamlessClone(src, ima_dest, patch_mask_scaled, center, mode)
         except cv2.error:
-            if verbose:
-                logger.warning('Tried bad interpolation mask.')
             return ima_dest.copy(), ((0, 0), (0, 0)), None
     else:
         raise ValueError(f'mode not supported {mode}')
 
     return patchex, ((coor_min_dim1, coor_max_dim1), (coor_min_dim2, coor_max_dim2)), patch_mask
-
-
-def _poisson_blend(source, target, mask, use_mixed=False):
-    """Poisson blending via cv2.seamlessClone, with alpha blending fallback.
-
-    Args:
-        source: (C, H, W) tensor in [0, 1].
-        target: (C, H, W) tensor in [0, 1].
-        mask: (1, H, W) tensor, binary-ish mask.
-        use_mixed: Use MIXED_CLONE (for textures) vs NORMAL_CLONE (for objects).
-    Returns:
-        (C, H, W) blended tensor in [0, 1].
-    """
-    if HAS_CV2:
-        try:
-            src_np = (source.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
-            tgt_np = (target.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
-            mask_np = (mask[0].cpu().numpy() * 255).astype(np.uint8)
-
-            if mask_np.sum() == 0:
-                return target
-
-            ys, xs = np.where(mask_np > 0)
-            center = (int(xs.mean()), int(ys.mean()))
-
-            clone_mode = cv2.MIXED_CLONE if use_mixed else cv2.NORMAL_CLONE
-            result_np = cv2.seamlessClone(
-                src_np, tgt_np, mask_np, center, clone_mode)
-            result = torch.from_numpy(result_np.astype(np.float32) / 255.0)
-            result = result.permute(2, 0, 1).to(source.device)
-            return result.clamp(0, 1)
-        except cv2.error:
-            pass
-
-    # Fallback: alpha blending with smooth mask
-    beta = np.random.uniform(0.5, 0.9)
-    result = target * (1 - mask * beta) + source * mask * beta
-    return result.clamp(0, 1)
 
 
 @MODELS.register_module(force=True)
@@ -797,7 +551,8 @@ class NSADetector(BaseADModel):
         use_logistic_labels: Whether to use logistic-intensity labels.
         source_sampling: `previous` for the official NSA source-image policy,
             `reservoir` to use the older cross-batch sampling ablation.
-        median_filter_radius: Radius for median filter in label generation.
+        median_filter_radius: Radius for labels generated by the detector.
+            Set it on NSATrainDataset when the dataset generates labels.
     """
 
     def __init__(self, backbone='resnet18', anomaly_ratio=1.0,
@@ -915,40 +670,6 @@ class NSADetector(BaseADModel):
             return MIN_OVERLAP_PCT[cls_name]
         return None
 
-    def _detect_object_mask(self, img, cls_name):
-        """Detect object mask based on background brightness.
-
-        Args:
-            img: (C, H, W) tensor in [0, 1] range
-            cls_name: Category name
-
-        Returns:
-            (1, H, W) binary mask where 1=object, 0=background, or None if no background detection
-        """
-        bg_params = self._get_background_params(cls_name)
-        if bg_params is None:
-            return None
-
-        brightness_thresh, binary_thresh = bg_params
-
-        # Convert to grayscale and scale to [0, 255]
-        gray = torch.mean(img, dim=0) * 255.0  # (H, W)
-
-        # Determine if bright or dark background
-        mean_brightness = gray.mean().item()
-
-        if mean_brightness > 127:  # bright background
-            # Object is darker than background
-            object_mask = (gray < brightness_thresh).float()
-        else:  # dark background
-            # Object is brighter than background
-            object_mask = (gray > brightness_thresh).float()
-
-        # Apply binary threshold to clean up mask
-        object_mask = (object_mask * 255 > binary_thresh).float()
-
-        return object_mask.unsqueeze(0)  # (1, H, W)
-
     def _normalize_for_backbone(self, x):
         """Apply ImageNet normalization for backbone feature extraction."""
         return (x - self._img_mean) / self._img_std
@@ -1059,6 +780,7 @@ class NSADetector(BaseADModel):
                 intensity_logistic_params=(logistic_k, logistic_x0),
                 num_patches=n_patches,
                 resize_bounds=resize_bounds,
+                median_filter_radius=self.median_filter_radius,
             )
             augmented[i] = _uint8_hwc_to_tensor(patched, device=device)
             labels[i] = _label_numpy_to_tensor(label, device=device)
@@ -1067,61 +789,6 @@ class NSADetector(BaseADModel):
             self._previous_source = batch[-1].detach().cpu()
 
         return augmented, labels
-
-    @staticmethod
-    def _get_object_bbox(obj_mask):
-        """Get bounding box of object mask as (y_min, y_max, x_min, x_max)."""
-        mask_2d = obj_mask.squeeze(0)  # (H, W)
-        ys = torch.where(mask_2d.sum(dim=1) > 0)[0]
-        xs = torch.where(mask_2d.sum(dim=0) > 0)[0]
-        if len(ys) == 0 or len(xs) == 0:
-            return None
-        return (ys[0].item(), ys[-1].item() + 1, xs[0].item(), xs[-1].item() + 1)
-
-    def _generate_patch_mask_with_skip_bg(self, H, W, width_bounds, dest_obj_mask, src_obj_mask,
-                                           min_obj_pct, device, max_attempts=50):
-        """Generate patch mask with skip_background logic.
-
-        Uses guided center sampling within the object bounding box to increase
-        acceptance rate and avoid timeouts for strict overlap requirements.
-
-        Args:
-            H, W: Spatial dimensions
-            width_bounds: Per-category bounds for patch sizes ((h_min, h_max), (w_min, w_max))
-            dest_obj_mask: Object mask for destination image (1, H, W) or None
-            src_obj_mask: Object mask for source image (1, H, W) or None
-            min_obj_pct: Minimum percentage of object required in patch
-            device: torch device
-            max_attempts: Maximum attempts to find valid patch
-
-        Returns:
-            (1, H, W) mask tensor (always returns a valid mask)
-        """
-        if dest_obj_mask is None:
-            return _generate_smooth_mask(H, W, width_bounds_pct=width_bounds, device=device)
-
-        # Compute object bounding box for guided center sampling
-        bbox = self._get_object_bbox(dest_obj_mask)
-        center_bounds = (bbox[0], bbox[1], bbox[2], bbox[3]) if bbox is not None else None
-
-        for _ in range(max_attempts):
-            mask = _generate_smooth_mask(H, W, width_bounds_pct=width_bounds, device=device,
-                                         center_bounds=center_bounds)
-
-            mask_area = mask.sum()
-            if mask_area < 1:
-                continue
-
-            object_in_patch = (mask * dest_obj_mask).sum()
-            obj_pct = object_in_patch / mask_area
-
-            if obj_pct >= min_obj_pct:
-                return mask
-
-        # Fallback: intersect mask with object region to guarantee object overlap
-        mask = _generate_smooth_mask(H, W, width_bounds_pct=width_bounds, device=device,
-                                     center_bounds=center_bounds)
-        return mask * dest_obj_mask
 
     def _smooth_anomaly_map(self, score_map):
         """Apply Gaussian smoothing to anomaly score map."""

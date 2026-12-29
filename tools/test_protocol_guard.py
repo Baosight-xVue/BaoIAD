@@ -6,7 +6,7 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 _TEST_SPLITS = {'test', 'test_public', 'test_private'}
-# These concrete Bao datasets use split='train' when the option is omitted.
+# These concrete BaoIAD datasets use split='train' when the option is omitted.
 _TRAIN_DEFAULTS = {'MVTecADDataset', 'MVTecAD2Dataset', 'MVTec3DDataset', 'MVTecLOCODataset', 'VisADataset'}
 
 

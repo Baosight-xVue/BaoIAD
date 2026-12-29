@@ -50,6 +50,7 @@ train_dataloader = dict(batch_size=64, num_workers=8, persistent_workers=False,
         cls_names=['bottle'],
         anomaly_ratio=1.0,
         use_logistic_labels=True,
+        median_filter_radius=5,
         pipeline=train_pipeline,
     ))
 test_dataloader = dict(batch_size=32, num_workers=4, persistent_workers=True,
@@ -70,7 +71,6 @@ model = dict(
     data_preprocessor=dict(type='mmengine.model.ImgDataPreprocessor'),
     # Official MVTec reference uses logistic-intensity labels.
     use_logistic_labels=True,
-    median_filter_radius=5,
     author_probability_bce=True,
 )
 

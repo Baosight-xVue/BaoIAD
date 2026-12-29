@@ -1,6 +1,6 @@
-"""Contract tests for the trainable Adapter Bao adapters.
+"""Contract tests for the trainable adapters.
 
-These unit tests isolate the Bao lifecycle from heavyweight pretrained models.
+These unit tests isolate the BaoIAD lifecycle from heavyweight pretrained models.
 Integration tests require the pinned Anomalib implementation and pretrained weights.
 """
 

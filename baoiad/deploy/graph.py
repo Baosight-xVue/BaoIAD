@@ -673,7 +673,7 @@ def _export_paddle(
         onnx.save(model, conversion_source)
 
     # X2Paddle imports generated modules by a shared module name. Keep that
-    # import state and Paddle static-mode changes outside the Bao process.
+    # import state and Paddle static-mode changes outside the BaoIAD process.
     with tempfile.TemporaryDirectory(prefix="paddle-", dir=output_dir) as directory:
         target = Path(directory).resolve()
         command = "import sys\nfrom x2paddle.convert import onnx2paddle\n"

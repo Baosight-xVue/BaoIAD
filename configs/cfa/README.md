@@ -1,15 +1,16 @@
 ## CFA
 
-> CFA: Coupled-Hypersphere-based Feature Adaptation for Anomaly Detection
+- **Paper**: [CFA: Coupled-hypersphere-based Feature Adaptation for Target-Oriented Anomaly Localization](https://arxiv.org/abs/2206.04325)
+- **Implementation source**: [open-edge-platform/anomalib](https://github.com/open-edge-platform/anomalib) (`4f6af1acb0ee7b81f54cda036dd9f1c27f63b69a`)
+- **Category**: Feature adaptation
+- **Backbone**: Wide ResNet-50-2
 
-- **Paper**: [publication](https://arxiv.org/abs/2206.04325)
-- **Implementation source**: [upstream repository](https://github.com/open-edge-platform/anomalib); revision: `4f6af1acb0ee7b81f54cda036dd9f1c27f63b69a`
-- **Category**: Discriminator
-- **Backbone**: WRN-50-2
+CFA fits a bank of normal feature centers and trains a descriptor to keep normal
+patches close to those centers. The 256 px model weights the nearest distance using
+a softmin over neighboring centers and takes the peak of the resulting map as the
+image score.
 
-CFA adapts features into coupled hyperspheres in a projected space for anomaly detection. The method learns to map normal features onto compact hypersphere clusters while anomalous features fall outside these clusters. During training, CFA optimizes the projection to minimize the distance of normal features to their assigned hypersphere centers using a coupled loss function. At inference, anomaly scores are computed as the distance from test features to the nearest hypersphere center, with large distances indicating anomalies.
-
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|

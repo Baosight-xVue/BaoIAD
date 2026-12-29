@@ -5,6 +5,7 @@ import sys
 from importlib.util import find_spec
 
 sys.path.insert(0, os.path.abspath("../.."))
+sys.path.insert(0, os.path.abspath(".."))
 
 # -- Project information -----------------------------------------------------
 
@@ -17,6 +18,7 @@ release = "1.2.0"
 
 extensions = [
     "myst_parser",
+    "repo_links",
     "sphinx.ext.autodoc",
 ]
 
@@ -100,9 +102,7 @@ myst_enable_extensions = [
 
 myst_heading_anchors = 3
 
-# Many Markdown pages intentionally link to repository-root sources that are
-# outside the Sphinx source tree. Render them as ordinary links rather than
-# unresolved cross-reference targets.
+# repo_links resolves both Sphinx pages and files outside the language tree.
 myst_all_links_external = True
 
 # -- Options for copybutton --------------------------------------------------

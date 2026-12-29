@@ -53,7 +53,6 @@ val_dataloader = test_dataloader
 test_evaluator = dict(type='AnomalyDetectionMetric')
 val_evaluator = test_evaluator
 
-# Model no longer has augmentation parameters
 model = dict(
     type='DRAEMDetector',
     ssim_weight=1.0,  # ADer uses lam=1.0 for all losses (MSE:SSIM:Focal = 1:1:1)
@@ -71,7 +70,6 @@ train_cfg = dict(by_epoch=True, max_epochs=300, val_interval=1)
 val_cfg = dict()
 test_cfg = dict(type='ADTestLoop')
 
-# Early stopping disabled for debugging
 custom_hooks = [
     dict(type='MemoryBankHook'),
 ]

@@ -184,7 +184,6 @@ _METHOD_CONFIG_PRIORITY = {
     ],
 }
 
-_DISABLED_STRICT_BENCHMARKS = {}
 
 def find_config(method):
     """Find the primary config file for a given method name.
@@ -212,20 +211,6 @@ def find_config(method):
     if preferred:
         return preferred[0]
     return candidates[0] if candidates else None
-
-
-def disabled_strict_benchmark_reason(method, config_path):
-    """Return a skip reason when a method's strict benchmark path is disabled."""
-    if not method or not config_path:
-        return None
-    policy = _DISABLED_STRICT_BENCHMARKS.get(str(method).lower())
-    if not policy:
-        return None
-    config_name = os.path.basename(config_path)
-    if config_name in policy.get('strict_configs', set()):
-        return policy.get('reason', 'strict benchmark is disabled')
-    return None
-
 
 
 @lru_cache(maxsize=None)
@@ -559,10 +544,6 @@ def benchmark_category_cfg_options(config_path, category):
 
     return _normalize_cfg_option_items(raw_options)
 
-
-def strict_alignment_guard_errors(config_path):
-    """Return strict-alignment guard failures for benchmark mainline configs."""
-    return []
 
 def _normalize_cfg_option_items(value):
     if value is None:
@@ -950,10 +931,6 @@ def run_method(config_path, data_root, category, device, epochs,
     # must target the inner dataset rather than the wrapper.
     is_repeat_dataset = 'cutpaste' in config_name.lower()
 
-    guard_errors = strict_alignment_guard_errors(config_path)
-    if guard_errors:
-        return {}, 'strict alignment guard failed: ' + '; '.join(guard_errors)
-
     # Build cfg-options to override data root and, for single-class methods, category.
     preserve_train_root = keep_train_data_root(config_path)
     cfg_options = []
@@ -1234,6 +1211,11 @@ def main():
         help='Allow legacy pickle checkpoints from a verified source (can execute code).',
     )
     args = parser.parse_args()
+    if args.config is not None:
+        if args.methods is not None and (len(args.methods) != 1 or 'all' in args.methods):
+            parser.error('--config can only be used with a single method')
+        if not os.path.isfile(args.config):
+            parser.error('--config must point to an existing configuration file')
     _emit_trusted_checkpoint_banner(args.trusted_checkpoint)
 
     if args.protocol == 'independent-fixed-last':
@@ -1294,10 +1276,6 @@ def main():
         else:
             cfg = find_config(m)
         if cfg:
-            disabled_reason = disabled_strict_benchmark_reason(m, cfg)
-            if disabled_reason:
-                print(f"[WARN] Skipping method '{m}': {disabled_reason}")
-                continue
             method_configs[m] = cfg
         else:
             print(f"[WARN] No config found for method '{m}', skipping")

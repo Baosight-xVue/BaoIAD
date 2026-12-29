@@ -95,6 +95,16 @@ jobs:
             tests/method_inventory \
             tests/test_checkpoint_cli_policy.py \
             tests/test_checkpoint_policy.py \
+            tests/test_deploy_contracts.py \
+            tests/test_deploy_native.py \
+            tests/test_models/test_map_smoothing.py \
+            tests/test_models/test_total_loss.py \
+            tests/test_models/test_detectors/test_memseg.py::test_generator_uses_configured_augmentation_settings \
+            tests/test_models/test_detectors/test_nsa.py::test_synthetic_labels_use_configured_median_radius \
+            tests/test_datasets/test_nsa_dataset.py::test_dataset_uses_configured_label_filter \
+            tests/test_models/test_detectors/test_cutpaste.py::TestCutPasteDetector::test_projection_width_follows_head_dims_unless_overridden \
+            tests/test_utils/test_benchmark_execution.py \
+            tests/test_runtime_and_predictions.py \
             tests/test_deploy_public_configs.py \
             tests/test_configs.py \
             tests/test_configs/test_data_root.py \

@@ -1,15 +1,16 @@
 ## DeSTSeg
 
-> DeSTSeg: Segmentation Guided Denoising for Anomaly Detection
-
-- **Paper**: [publication](https://arxiv.org/abs/2211.11317)
-- **Implementation source**: [upstream repository](https://github.com/apple/ml-destseg); revision: `f6ea31fb5b097698b195f85b1d5e3efaedce9eb6`
-- **Category**: Reconstruction
+- **Paper**: [DeSTSeg: Segmentation Guided Denoising Student-Teacher for Anomaly Detection](https://arxiv.org/abs/2211.11317)
+- **Implementation source**: [apple/ml-destseg](https://github.com/apple/ml-destseg) (`f6ea31fb5b097698b195f85b1d5e3efaedce9eb6`)
+- **Category**: Knowledge distillation and segmentation
 - **Backbone**: ResNet-18
 
-DeSTSeg combines a denoising student-teacher network with a segmentation module for anomaly detection. The student network learns to denoise the teacher's features, and the denoising error highlights anomalous regions where the student fails to reconstruct normal patterns. During training, both the denoising network and segmentation head are trained jointly, with the denoising error providing a training signal for segmentation. At inference, the segmentation network directly outputs pixel-level anomaly predictions, guided by the denoising error.
+DeSTSeg first trains a student to recover clean teacher features from corrupted
+images. In the MVTec AD configuration, training switches to the segmentation network
+after 1,000 of 5,000 steps. The mean of the 100 highest map values gives the image
+score.
 
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|

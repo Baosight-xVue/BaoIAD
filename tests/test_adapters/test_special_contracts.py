@@ -1,4 +1,4 @@
-"""Contract tests for special Adapter adapters without heavyweight models."""
+"""Contract tests for multimodal and zero-shot adapters without heavyweight models."""
 
 from __future__ import annotations
 

@@ -43,26 +43,6 @@ def parse_args():
     return parser.parse_args()
 
 
-def _apply_runtime_overrides(cfg: Config) -> None:
-    disable_compile = bool(
-        cfg.get('runtime_disable_compile', False)
-        or cfg.get('train_disable_compile', False)
-        or cfg.get('benchmark_disable_compile', False)
-    )
-    if not disable_compile:
-        return
-
-    os.environ['TORCH_COMPILE_DISABLE'] = '1'
-    os.environ['TORCHDYNAMO_DISABLE'] = '1'
-    for key in ['compile', 'compile_cfg', 'compile_options']:
-        cfg.pop(key, None)
-    model_wrapper_cfg = cfg.get('model_wrapper_cfg', None)
-    if isinstance(model_wrapper_cfg, dict):
-        wrapper_type = str(model_wrapper_cfg.get('type', ''))
-        if 'compile' in wrapper_type.lower():
-            cfg.pop('model_wrapper_cfg', None)
-
-
 def main():
     args = parse_args()
 
@@ -76,6 +56,7 @@ def main():
 
     cfg = Config.fromfile(args.config)
     from baoiad.config import apply_data_root_overrides
+    from tools.runtime_options import apply_runtime_overrides
 
     apply_data_root_overrides(cfg)
     if args.cfg_options:
@@ -84,7 +65,7 @@ def main():
         cfg.work_dir = args.work_dir
     if args.checkpoint:
         cfg.load_from = args.checkpoint
-    _apply_runtime_overrides(cfg)
+    apply_runtime_overrides(cfg)
 
     from baoiad.checkpoint import checkpoint_loading_policy
 

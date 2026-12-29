@@ -1,15 +1,15 @@
 ## DFM
 
-> Deep Feature Modeling for Anomaly Detection
+- **Paper**: [Probabilistic Modeling of Deep Features for Out-of-Distribution and Adversarial Detection](https://arxiv.org/abs/1909.11786)
+- **Implementation source**: [open-edge-platform/anomalib](https://github.com/open-edge-platform/anomalib) (`4f6af1acb0ee7b81f54cda036dd9f1c27f63b69a`)
+- **Category**: Density estimation
+- **Backbone**: Wide ResNet-50-2
 
-- **Paper**: [publication](https://arxiv.org/abs/1909.11786)
-- **Implementation source**: [upstream repository](https://github.com/open-edge-platform/anomalib); revision: `4f6af1acb0ee7b81f54cda036dd9f1c27f63b69a`
-- **Category**: Memory Bank
-- **Backbone**: WRN-50-2
+DFM fits a principal subspace to normal image features. The feature reconstruction
+error (FRE) measures the squared distance to this subspace. The negative
+log-likelihood (NLL) variant instead fits a Gaussian to the projected features.
 
-DFM fits a linear subspace to deep features of normal samples using PCA, then detects anomalies via the reconstruction error from projecting onto the subspace. The key idea is that normal features lie near a low-dimensional subspace, while anomalous features have significant components outside it. No training is required beyond computing the PCA projection on normal features. At inference, the reconstruction error (distance from the subspace) serves as the anomaly score, with larger errors indicating anomalies.
-
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|

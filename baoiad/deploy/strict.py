@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from hashlib import sha256
-from os import fspath
+from pathlib import Path
 
 import numpy as np
 
-from .evaluation import _prediction_fields
+from .evaluation import _prediction_array, _prediction_fields
 
 
 def fingerprint(value):
@@ -36,7 +36,8 @@ def check_predictions(rows, input_ids, fields):
         actual = _prediction_fields(row)
         if actual != expected:
             raise ValueError(f"Output contract differs at index {index}: {sorted(actual)} vs {sorted(expected)}.")
-        records.append(dict(input_id=key, fields={n: fingerprint(row[n]) for n in sorted(actual)}))
+        values = {n: fingerprint(_prediction_array(n, row[n])) for n in sorted(actual)}
+        records.append(dict(input_id=key, fields=values))
     return records
 
 
@@ -92,8 +93,14 @@ def validation_inputs(source, *, allow_repeats=False):
     from .native import _expand_sources
 
     records = _expand_sources(source)
-    paths = [fspath(row["img_path"]) if row.get("img_path") is not None else f"array:{i}"
-             for i, row in enumerate(records)]
+    # Normalize mapping inputs just like the CLI manifest and plain file inputs.
+    # _expand_sources copied each mapping, so the caller's paths remain intact.
+    for row in records:
+        if row.get("img_path") is not None:
+            if not str(row["img_path"]).strip():
+                raise ValueError("img_path cannot be empty.")
+            row["img_path"] = str(Path(row["img_path"]).expanduser().resolve())
+    paths = [row.get("img_path") or f"array:{i}" for i, row in enumerate(records)]
     ids = [row.get("input_id", path) for row, path in zip(records, paths)]
     if not ids or any(not isinstance(key, str) or not key.strip() for key in ids) or len(ids) != len(set(ids)):
         raise ValueError("A nonempty sequence of unique input IDs is required.")

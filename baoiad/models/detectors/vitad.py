@@ -13,7 +13,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 from functools import partial
 from typing import Union
-from baoiad.models.predict_utils import build_predict_results
+from baoiad.models.predict_utils import (
+    build_predict_results,
+    scipy_gaussian_blur_bchw as _gaussian_blur_bchw,
+)
 from baoiad.registry import MODELS
 from baoiad.models.backbones.vitad_backbone import VisionTransformer, trunc_normal_
 from baoiad.models.base_ad_model import BaseADModel
@@ -83,20 +86,6 @@ def _build_decoder(embed_dim, img_size, students, depth, num_heads=None,
         mlp_ratio=mlp_ratio, qkv_bias=qkv_bias,
         norm_layer=partial(nn.LayerNorm, eps=norm_eps))
     return model
-
-
-def _gaussian_blur_bchw(x: torch.Tensor, sigma: float) -> torch.Tensor:
-    """Apply ADer's scipy gaussian_filter to each sample/channel map."""
-    if sigma <= 0:
-        return x
-    from scipy.ndimage import gaussian_filter
-
-    x_np = x.detach().float().cpu().numpy()
-    for batch_index in range(x_np.shape[0]):
-        for channel_index in range(x_np.shape[1]):
-            x_np[batch_index, channel_index] = gaussian_filter(
-                x_np[batch_index, channel_index], sigma=float(sigma))
-    return torch.from_numpy(x_np).to(device=x.device, dtype=x.dtype)
 
 
 def _vitad_cos_loss(feats_t, feats_s) -> torch.Tensor:

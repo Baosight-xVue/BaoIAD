@@ -33,7 +33,7 @@ def _has_clip_backend():
     return importlib.util.find_spec('open_clip') is not None
 
 
-@pytest.mark.skipif(not _has_clip_backend(), reason='open_clip or local local reference CLIP backend unavailable')
+@pytest.mark.skipif(not _has_clip_backend(), reason='open_clip or local reference CLIP backend unavailable')
 class TestAdaCLIPDetector(TestCase):
     def setUp(self):
         self.cfg = dict(

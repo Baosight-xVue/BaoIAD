@@ -6,6 +6,17 @@ BaoIAD 1.2.0 provides 37 core methods and 14 optional adapters. The deployment c
 
 Optional adapters now register through `baoiad.adapters`. Install `.[adapters]` where needed. Each method has its own configuration directory. Statistical fitting uses `tools/fit.py`. Update saved configuration imports before loading a model. A bundle that records older Python sources may require re-export. Recheck predictions after migration.
 
+MemSeg, AdaCLIP and the official AnomalyCLIP training path now optimize the
+total loss once. Component metrics use the suffix `_component`. If continuing
+an older run, record the code revision because the training objective has
+changed. The published result tables retain their original measurements.
+
+Deployment checks preserve per-image outputs across batches, validate score
+and map shapes and use the reference value at full comparison precision for
+tolerance checks. PatchCore speed tests now include a working search index.
+See the [CutPaste configuration notes](../../../configs/cutpaste/README.md)
+before loading a custom projection head.
+
 ## v1.1.0 development series
 
 

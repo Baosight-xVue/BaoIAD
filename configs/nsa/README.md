@@ -1,23 +1,20 @@
 ## NSA
 
-> NSA: Natural Synthetic Anomalies for Self-Supervised Anomaly Detection and Segmentation
+- **Paper**: [Natural Synthetic Anomalies for Self-Supervised Anomaly Detection and Localization](https://arxiv.org/abs/2109.15222)
+- **Implementation source**: [hmsch/natural-synthetic-anomalies](https://github.com/hmsch/natural-synthetic-anomalies) (`919591685307ce030fe27cb77687509dc277189c`)
+- **Category**: Self-supervised segmentation
+- **Backbone**: ResNet-18 encoder-decoder
 
-- **Paper**: [publication](https://arxiv.org/abs/2109.15222)
-- **Implementation source**: [upstream repository](https://github.com/hmsch/natural-synthetic-anomalies); revision: `919591685307ce030fe27cb77687509dc277189c`
-- **Category**: Other
-- **Backbone**: ResNet-18 encoder-decoder for the strict MVTec reference
+NSA blends patches from normal training images into other images and derives pixel
+targets from the resulting changes in appearance. The encoder-decoder learns to
+predict those changes.
 
-NSA generates natural synthetic anomalies by pasting patches from other images onto training samples for self-supervised anomaly detection. The key innovation is creating more realistic synthetic anomalies compared to random noise, as the pasted patches contain real image content that blends naturally. During training, a segmentation model learns to detect these synthetic perturbations on augmented training images. At inference, the segmentation model outputs pixel-level anomaly predictions for real anomalies.
+### Configurations
 
-### Configs
-
-The strict MVTec training config selects the initial synthesis source in the
-parent dataset and uses sigmoid followed by BCE. Its one-step verification covers
-the bottle and carpet reference variants at the published seed 923874273. Fresh PyTorch-seeded workers are
-created for each iterator. The MVTec recipe uses Train for its periodic
-preview and saves the terminal checkpoint. Benchmark evaluation uses that
-checkpoint after training. The VisA adaptation retains its own loader and
-validation settings.
+The MVTec AD configuration uses seed 923874273 and starts new workers for
+each iterator. It applies binary cross-entropy to the sigmoid output,
+draws periodic previews from the training split and evaluates the final
+checkpoint. VisA uses a separate loader and validation schedule.
 
 | Config | Description |
 |--------|-------------|

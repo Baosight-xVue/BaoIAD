@@ -13,6 +13,8 @@ For tolerance checks remove `--require-bitwise`. Keep `--field` to require parti
 
 By default each validation batch must execute the named graphs, or all registered graphs if none are named. Use `--reload-only` exclusively to compare two native copies. Supply unique string `input_id` values or use the resolved paths. Repeated paths require `--allow-repeats` with a distinct ID for every visit. Compare `count` with `unique_inputs` and check the ordered input list against the dataset before reporting category coverage.
 
+For batched inference, return the visit ID or image path with each prediction. BaoIAD restores input order when the keys identify each visit uniquely. If the model supplies neither, it must preserve batch order. A grouped scorer must return a separate sample object for each visit.
+
 ## AnomalyCLIP
 
 Use a trusted FP32 source bundle. The OpenVINO example expects the 518×518 author configuration and batch size one. Keep the returned manifest digest outside the bundle. Only allow trusted host libraries and check all hashes before loading a CUDA extension.

@@ -1,10 +1,13 @@
 include CITATION.cff NOTICE README_zh-CN.md CONTRIBUTING.md SECURITY.md
 include baoiad/deploy/source_profiles.json
-recursive-include docs conf.py *.css Makefile make.bat requirements.txt
-include .github/constraints/ci-cpu.txt
+recursive-include docs *.py *.css Makefile make.bat requirements.txt
+recursive-include .github/constraints *.txt
+recursive-include .github/scripts *.py *.sh
+recursive-include .github/workflows *.yml
 recursive-include baoiad *.py *.cpp *.cc *.cu *.hpp *.mm
 recursive-include configs *.py *.md
 recursive-include tools *.py *.sh
+recursive-include tests *.py *.json
 recursive-include examples *.py *.sh *.md
 prune examples/custom_method/demo_data
 global-exclude *.py[cod] .DS_Store

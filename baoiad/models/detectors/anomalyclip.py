@@ -19,7 +19,7 @@ from baoiad.checkpoint import (
     CheckpointError,
     load_checkpoint as load_baoiad_checkpoint,
 )
-from baoiad.models.predict_utils import build_predict_results
+from baoiad.models.predict_utils import build_predict_results, gaussian_blur_bchw
 from baoiad.registry import MODELS
 from baoiad.models.base_ad_model import VisionLanguageADModel
 
@@ -261,19 +261,6 @@ def create_prompt_ensemble(class_name="object"):
                 anomalous_prompts.append(template.format(state.format(class_name)))
 
     return normal_prompts, anomalous_prompts
-
-
-def _gaussian_blur_bchw(x: torch.Tensor, sigma: float) -> torch.Tensor:
-    if sigma <= 0:
-        return x
-    radius = max(int(round(4 * sigma)), 1)
-    kernel_size = 2 * radius + 1
-    coord = torch.arange(kernel_size, device=x.device, dtype=x.dtype) - radius
-    kernel_1d = torch.exp(-(coord ** 2) / (2 * sigma * sigma))
-    kernel_1d = kernel_1d / kernel_1d.sum()
-    kernel_2d = torch.outer(kernel_1d, kernel_1d)
-    kernel = kernel_2d.view(1, 1, kernel_size, kernel_size).repeat(x.shape[1], 1, 1, 1)
-    return F.conv2d(x, kernel, padding=radius, groups=x.shape[1])
 
 
 def _augment_views(images):
@@ -987,7 +974,7 @@ class AnomalyCLIPDetector(VisionLanguageADModel):
                 # Mean of probabilities across layers
                 score_map = torch.stack(score_maps, dim=0).mean(dim=0)
                 if self.gaussian_sigma > 0:
-                    score_map = _gaussian_blur_bchw(
+                    score_map = gaussian_blur_bchw(
                         score_map, float(self.gaussian_sigma))
             else:
                 score_map = img_scores.view(-1, 1, 1, 1).expand(

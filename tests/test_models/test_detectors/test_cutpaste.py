@@ -110,6 +110,12 @@ class TestCutPasteDetector(TestCase):
             num_classes=3,
         )
 
+    def test_projection_width_follows_head_dims_unless_overridden(self):
+        for options, width in (({}, 128), (dict(head_dims=(32, 8)), 8),
+                               (dict(head_dims=(32, 8), proj_dim=16), 16)):
+            model = MODELS.build(dict(type='CutPasteDetector', backbone=self.backbone_cfg, **options))
+            assert model.classifier.in_features == width
+
     def test_forward_tensor(self):
         model = MODELS.build(self.cfg)
         model.eval()
@@ -247,8 +253,8 @@ class TestCutPasteDetector(TestCase):
 
         assert stats['num_samples'] == len(inner_dataset)
         assert stats['embedding_type'] == 'head'
-        assert stats['mean'].shape == (128,)
-        assert stats['cov_inv'].shape == (128, 128)
+        assert stats['mean'].shape == (64,)
+        assert stats['cov_inv'].shape == (64, 64)
 
     def test_pre_logits_embedding_source_uses_backbone_pre_logits(self):
         model = MODELS.build(dict(
@@ -293,7 +299,7 @@ class TestCutPasteDetector(TestCase):
 
         assert train_embeddings.shape == (2, 8)
         assert density_embeddings.shape == (2, 12)
-        assert head_embeddings.shape == (2, 128)
+        assert head_embeddings.shape == (2, 64)
         assert model._gde_mean.shape == (12,)
         assert model._gde_cov_inv.shape == (12, 12)
         assert torch.isfinite(model.score_with_backbone_mahalanobis(inputs)).all()

@@ -30,7 +30,6 @@ optim_wrapper = dict(
 param_scheduler = []
 # anomalib: max_epochs=500 with early stopping (patience=3 on pixel_AUROC)
 # BaoIAD: train 500 epochs, validate every 50
-# Note: Early stopping not critical for alignment, subnet conv fix is more important
 train_cfg = dict(by_epoch=True, max_epochs=500, val_interval=50)
 val_cfg = dict()
 test_cfg = dict(type='ADTestLoop')

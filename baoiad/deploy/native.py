@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy
 import inspect
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, MutableMapping, Sequence
 from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 from typing import Any
@@ -106,6 +106,7 @@ class NativeModel:
 
         outputs: list[dict[str, Any]] = []
         deferred: list[tuple[Any, dict[str, Any]]] = []
+        pending_ids: set[int] = set()
         needs_postprocess = bool(
             getattr(self.model, "requires_full_test_postprocess", False)
             and callable(getattr(self.model, "score_all", None))
@@ -150,13 +151,15 @@ class NativeModel:
                     "Model prediction count does not match the input batch: "
                     f"got {len(predictions)} outputs for {len(chunk)} inputs"
                 )
-            paired = [
-                (prediction, identity)
-                for prediction, (_, identity) in zip(predictions, chunk)
-            ]
+            paired = _pair_predictions(predictions, [identity for _, identity in chunk])
             if observer is not None and not getattr(self.model, "deferred_graph_calls", False):
                 observer([identity["input_id"] for _, identity in paired])
             if needs_postprocess:
+                for prediction, _ in paired:
+                    if id(prediction) in pending_ids:
+                        raise ValueError("Grouped prediction reused a sample object.")
+                    pending_ids.add(id(prediction))
+                    _own_pending_fields(prediction)
                 deferred.extend(paired)
             else:
                 outputs.extend(
@@ -184,10 +187,7 @@ class NativeModel:
                         "Full-test post-processing returned a different sample count: "
                         f"got {len(finalized)} for {len(deferred)} inputs"
                     )
-                deferred = [
-                    (prediction, identity)
-                    for prediction, (_, identity) in zip(finalized, deferred)
-                ]
+                deferred = _pair_predictions(finalized, [identity for _, identity in deferred])
             outputs.extend(
                 _prediction_dict(prediction, identity, preserve_scalar_dtype=preserve_scalar_dtype)
                 for prediction, identity in deferred
@@ -288,6 +288,11 @@ class NativeModel:
             raise RuntimeError(
                 "Configured test pipeline must return a mapping containing `inputs`"
             )
+        # Keep visit IDs through models which return the packed data samples,
+        # including repeated files and arrays that have no path to match.
+        sample = packed.get("data_samples")
+        if callable(getattr(sample, "set_metainfo", None)) and not hasattr(sample, "input_id"):
+            sample.set_metainfo({"input_id": identity["input_id"]})
         return dict(packed), identity
 
     def _get_array_pipeline(self) -> Any:
@@ -772,9 +777,56 @@ def _expand_sources(source: Any) -> list[dict[str, Any]]:
     )
 
 
+def _own_pending_fields(sample: Any) -> None:
+    """Keep the sample for score_all() but detach its buffers before the next batch."""
+    for key, value in _sample_fields(sample).items():
+        if not key.startswith("pred_"):
+            continue
+        if isinstance(value, np.ndarray):
+            owned = value.copy()
+        elif callable(getattr(value, "detach", None)):
+            owned = value.detach().clone()
+        else:
+            continue
+        if isinstance(sample, MutableMapping):
+            sample[key] = owned
+        else:
+            setattr(sample, key, owned)
+
+
+def _pair_predictions(
+    predictions: Sequence[Any], identities: Sequence[dict[str, Any]],
+) -> list[tuple[Any, dict[str, Any]]]:
+    """Restore input order when a model returns a complete set of unique keys."""
+    for key in ("input_id", "img_path"):
+        expected = [item.get(key) for item in identities]
+        if not all(expected):
+            continue
+        actual = [p.get(key) if isinstance(p, Mapping) else getattr(p, key, None) for p in predictions]
+        if not all(actual):
+            continue
+        if key == "img_path" and actual != expected:
+            actual = [Path(path).expanduser().resolve() for path in actual]
+            expected = [Path(path).expanduser().resolve() for path in expected]
+        if actual != expected:
+            by_key = dict(zip(actual, predictions))
+            if len(by_key) != len(expected) or by_key.keys() != set(expected):
+                raise ValueError(f"Model returned inconsistent or duplicate {key} values.")
+            predictions = [by_key[value] for value in expected]
+        break
+    return list(zip(predictions, identities))
+
+
 def _prediction_dict(prediction: Any, identity: Mapping[str, Any], *, preserve_scalar_dtype=False) -> dict[str, Any]:
     result = {key: value for key, value in identity.items() if not key.startswith("_")}
     fields = _sample_fields(prediction)
+    if "input_id" in fields and fields["input_id"] != identity["input_id"]:
+        raise ValueError("Model input_id differs from the source record.")
+    path = fields.get("img_path")
+    expected = identity.get("img_path")
+    if path and path != expected:
+        if not expected or Path(path).expanduser().resolve() != Path(expected).expanduser().resolve():
+            raise ValueError("Model img_path differs from the source record.")
     for key, value in fields.items():
         if key.startswith("pred_"):
             result[key] = _encode_value(value, preserve_scalar_dtype=preserve_scalar_dtype)
@@ -802,7 +854,7 @@ def _sample_fields(sample: Any) -> dict[str, Any]:
     return {
         key: value
         for key, value in vars(sample).items()
-        if key.startswith(("pred_", "gt_"))
+        if key.startswith(("pred_", "gt_")) or key in {"input_id", "img_path"}
     }
 
 
@@ -817,7 +869,8 @@ def _encode_value(value: Any, *, preserve_scalar_dtype=False) -> Any:
     if callable(numpy_method):
         value = numpy_method()
     if isinstance(value, np.ndarray):
-        return value.item() if value.ndim == 0 and not preserve_scalar_dtype else value
+        # A CPU tensor's NumPy view may be overwritten by the next inference.
+        return value.item() if value.ndim == 0 and not preserve_scalar_dtype else value.copy()
     if isinstance(value, np.generic):
         return value if preserve_scalar_dtype else value.item()
     if isinstance(value, (str, int, float, bool)) or value is None:

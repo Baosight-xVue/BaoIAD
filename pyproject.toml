@@ -74,7 +74,7 @@ all = [
 [project.urls]
 Homepage = "https://github.com/Baosight-xVue/BaoIAD"
 Repository = "https://github.com/Baosight-xVue/BaoIAD"
-Documentation = "https://baoiad.readthedocs.io/en/latest/"
+Documentation = "https://github.com/Baosight-xVue/BaoIAD/tree/v1.2.0/docs"
 Issues = "https://github.com/Baosight-xVue/BaoIAD/issues"
 Changelog = "https://github.com/Baosight-xVue/BaoIAD/blob/master/docs/en/notes/changelog.md"
 

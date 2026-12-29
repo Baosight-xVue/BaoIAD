@@ -233,3 +233,18 @@ def test_generate_nsa_uses_category_specific_clone_mode(monkeypatch):
         expected = nsa_module.CV2_NORMAL_CLONE if cls_name == 'bottle' else nsa_module.CV2_MIXED_CLONE
         assert len(record) == 2
         assert all(mode == expected for mode in record)
+
+
+def test_synthetic_labels_use_configured_median_radius(monkeypatch):
+    from baoiad.models.detectors import nsa
+
+    radii = []
+
+    def record_filter(image, radius):
+        radii.append(radius)
+        return image
+
+    monkeypatch.setattr(nsa, '_median_filter_disk', record_filter)
+    model = MODELS.build(dict(type='NSADetector', median_filter_radius=2))
+    model._generate_nsa(torch.rand(1, 3, 64, 64))
+    assert radii == [2]

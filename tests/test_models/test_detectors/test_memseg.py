@@ -167,6 +167,9 @@ def test_forward_loss_uses_official_alternating_sampling(monkeypatch):
 
     losses = model(inputs, data_samples, mode='loss')
 
+    objective, _ = model.parse_losses(losses)
+    weights = torch.autograd.grad(objective, (losses['l1_loss'], losses['focal_loss']))
+    assert tuple(value.item() for value in weights) == pytest.approx((0.6, 0.4))
     assert fake_generator.calls == 2
     assert set(losses.keys()) == {'loss', 'l1_loss', 'focal_loss'}
     assert all(torch.isfinite(value).all().item() for value in losses.values())
@@ -233,3 +236,17 @@ def test_build_memory_bank_enables_finite_predict_outputs():
     assert torch.isfinite(scores).all()
     assert torch.isfinite(maps).all()
     assert maps.abs().sum().item() > 0
+
+
+def test_generator_uses_configured_augmentation_settings():
+    settings = dict(
+        structure_grid_size=4,
+        transparency_range=(.25, .65),
+        perlin_scale=5,
+        min_perlin_scale=1,
+        perlin_noise_threshold=.35,
+    )
+    detector = MODELS.build(_make_cfg(use_imgaug=False, **settings))
+    for category in ('bottle', 'grid'):
+        generator = detector._get_anomaly_generator(category)
+        assert {key: getattr(generator, key) for key in settings} == settings

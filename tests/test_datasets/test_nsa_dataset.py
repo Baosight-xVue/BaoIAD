@@ -105,3 +105,20 @@ def test_anomaly_ratio_zero_returns_clean_sample(tmp_path):
     assert sample['gt_mask'].shape == (224, 224)
     assert np.allclose(sample['gt_mask'], 0.0)
     assert sample['img'].shape == (224, 224, 3)
+
+
+def test_dataset_uses_configured_label_filter(tmp_path, monkeypatch):
+    from baoiad.models.detectors import nsa
+
+    _build_train_tree(tmp_path, 'tile', num_images=2)
+    radii = []
+
+    def record_filter(image, radius):
+        radii.append(radius)
+        return image
+
+    monkeypatch.setattr(nsa, '_median_filter_disk', record_filter)
+    for options in ({}, dict(median_filter_radius=3)):
+        dataset = NSATrainDataset(data_root=str(tmp_path), cls_names=['tile'], **options)
+        _ = dataset[0]
+    assert radii == [5, 3]

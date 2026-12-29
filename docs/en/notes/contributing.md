@@ -27,7 +27,7 @@ BaoIAD follows the **MMEngine** framework conventions:
 
 - **Registry pattern**: All models, datasets, transforms, metrics, and hooks must be registered using the scoped registries in [`baoiad/registry.py`](../../../baoiad/registry.py) (scope `'baoiad'`).
 - **Config-driven**: Every experiment is defined by an MMEngine config file. Use `_base_` inheritance from `configs/_base_/` where possible.
-- **Detector interface**: Detectors should subclass `BaseDetector` from `baoiad.models.detectors.base` and implement `forward_train()` and `forward_test()`.
+- **Detector interface**: Derive detectors from `BaseADModel` in `baoiad.models.base_ad_model` or the appropriate method family. Implement `forward` for the supported `loss`, `predict` and `tensor` modes.
 - **Type annotations**: Use Python type hints for function signatures.
 - **Imports**: Use absolute imports from `baoiad.*`.
 
@@ -36,6 +36,7 @@ BaoIAD follows the **MMEngine** framework conventions:
 Run the test suite with:
 
 ```bash
+python -m pip install -e ".[dev,adapters]"
 pytest tests/
 ```
 

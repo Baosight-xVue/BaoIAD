@@ -1,17 +1,20 @@
 ## UniAD
 
-> UniAD: A Unified Model for Multi-class Anomaly Detection
+- **Paper**: [A Unified Model for Multi-class Anomaly Detection](https://arxiv.org/abs/2206.03687)
+- **Training implementation**: [zhangzjn/ADer](https://github.com/zhangzjn/ADer) (`902937a7ed7fa7689674a4ac9b8fe9a72a40c402`)
+- **Release implementation**: [zhiyuanyou/UniAD](https://github.com/zhiyuanyou/UniAD/tree/a5b9d9d20c2aae680fa00fe5088616b611e05f3c)
+- **Category**: Feature reconstruction
+- **Backbone**: EfficientNet-B4
 
-- **Paper**: [publication](https://arxiv.org/abs/2206.03687)
-- **Implementation source**: [upstream repository](https://github.com/zhangzjn/ADer); revision: `902937a7ed7fa7689674a4ac9b8fe9a72a40c402`
-- **Category**: Other
-- **Backbone**: EffNet-B4
+UniAD trains a single transformer to reconstruct features across categories.
+Attention masks restrict access to neighboring features, and the reconstruction
+error yields the anomaly map. The 256 px configuration uses EfficientNet-B4 despite
+the `wrn50` filename. The released model expects 224 px inputs.
 
-UniAD performs multi-class anomaly detection using a unified transformer-based architecture that reconstructs normal features across all categories in a single model. The key innovation is using neighbor masking and query-based reconstruction to handle multiple categories simultaneously without category-specific components. During training, the transformer learns to reconstruct normal features from all categories using masked attention and learnable queries. At inference, the reconstruction error serves as the anomaly score, with a single model detecting anomalies across all trained categories.
-
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|
-| [`uniad_wrn50_256_mvtec_strict.py`](uniad_wrn50_256_mvtec_strict.py) | MVTec AD reference configuration |
+| [`uniad_wrn50_256_mvtec_strict.py`](uniad_wrn50_256_mvtec_strict.py) | Joint training on MVTec AD at 256 px |
 | [`uniad_wrn50_256_visa.py`](uniad_wrn50_256_visa.py) | VisA |
+| [`uniad_author_release.py`](uniad_author_release.py) | Inference on 224 px MVTec AD inputs with the published UniAD weights |

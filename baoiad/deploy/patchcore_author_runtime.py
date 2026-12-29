@@ -155,7 +155,7 @@ class PatchCoreAmazonAuthorDeployDetector(BaseModel):
             author.forward_modules["feature_aggregator"],
         )
         author.forward_modules["feature_aggregator"] = self.encoder
-        # The shared encoder is the only neural state in the Bao checkpoint.
+        # The shared encoder is the only neural state in the BaoIAD checkpoint.
         # The original source keeps its tensor operators and active FAISS bank.
         del author.backbone
         object.__setattr__(self, "_author", author)

@@ -1,4 +1,4 @@
-"""Train the supported Bao RD recipe prospectively on Train normals until its fixed final epoch."""
+"""Train the supported BaoIAD RD recipe prospectively on Train normals until its fixed final epoch."""
 import argparse
 import sys
 from pathlib import Path

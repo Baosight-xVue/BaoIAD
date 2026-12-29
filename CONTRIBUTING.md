@@ -14,7 +14,7 @@ reproducible, and honest about their validation boundary.
 
 ## Development workflow
 
-1. Fork the organization repository and branch from the current `main`.
+1. Fork the organization repository and branch from `master`.
 2. Keep the change focused. Do not commit datasets, pretrained weights,
    experiment outputs, caches, credentials, or internal paths.
 3. Follow the detailed
@@ -29,7 +29,8 @@ reproducible, and honest about their validation boundary.
 
 ## Local checks
 
-Run the checks that apply to your change:
+Full test collection imports Anomalib in the adapter tests. Install `.[dev,adapters]` first.
+For a core-only installation, use the test list in [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ```bash
 ruff check baoiad tests tools

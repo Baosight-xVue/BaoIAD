@@ -1,23 +1,22 @@
 ## GANomaly
 
-> GANomaly: Semi-Supervised Anomaly Detection
-
-- **Paper**: [publication](https://arxiv.org/abs/1805.06725)
-- **Implementation source**: [upstream repository](https://github.com/samet-akcay/ganomaly); revision: `78da4ea9a99f5b02ab60dd651a18def929176d77`
+- **Paper**: [GANomaly: Semi-Supervised Anomaly Detection via Adversarial Training](https://arxiv.org/abs/1805.06725)
+- **Implementation source**: [samet-akcay/ganomaly](https://github.com/samet-akcay/ganomaly) (`78da4ea9a99f5b02ab60dd651a18def929176d77`)
 - **Category**: Reconstruction
-- **Backbone**: GAN
+- **Backbone**: Encoder-decoder-encoder generator
 
-GANomaly uses an encoder-decoder-encoder GAN architecture for anomaly detection. The first encoder compresses the input, the decoder reconstructs it, and the second encoder re-encodes the reconstruction — the anomaly score comes from the latent distance between the two encoders' outputs. During training, the network is trained on normal images with reconstruction and latent consistency losses. At inference, the L2 distance between the two latent representations serves as the anomaly score, as anomalous inputs produce inconsistent latent codes.
+GANomaly encodes an image, reconstructs it and encodes the reconstruction. The mean
+squared difference between the two latent codes gives the raw image score. BaoIAD
+returns a zero map for interface compatibility, so this model supports image-level
+evaluation only.
 
-### Configs
+### Configurations
 
-The strict MVTec configuration uses the released folder preprocessing and
-float32 cohort min-max scoring. As in the release, an exactly constant
-cohort has no defined normalized score. The MVTec use is a dataset adaptation
-of the author program. Training reproduces the extra generator forward for the
-author's periodic preview. After epoch scoring, the fixed preview input is the
-first scoring batch. BaoIAD performs the forward in memory. The best-AUROC
-checkpoint follows the release's strictly greater comparison, starting at zero.
+The MVTec AD configuration uses the original folder preprocessing and float32
+min–max normalization across the category. A constant set of scores has no
+defined normalized value. The generator uses the first scoring batch for
+its periodic preview. Training saves a checkpoint only when image AUROC
+exceeds the previous best, initially zero.
 
 | Config | Description |
 |--------|-------------|

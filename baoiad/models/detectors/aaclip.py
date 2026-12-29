@@ -29,7 +29,7 @@ import torch.nn.functional as F
 from baoiad.checkpoint import load_checkpoint as load_baoiad_checkpoint
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.registry import MODELS
-from baoiad.models.base_ad_model import VisionLanguageADModel
+from baoiad.models.base_ad_model import VisionLanguageADModel, TotalLossMixin
 from baoiad.models.losses.dice_loss import BinaryDiceLoss
 
 
@@ -402,7 +402,7 @@ class AdaptedCLIP(nn.Module):
 
 
 @MODELS.register_module(force=True)
-class AACLIPDetector(VisionLanguageADModel):
+class AACLIPDetector(TotalLossMixin, VisionLanguageADModel):
     """AA-CLIP detector with official stage semantics."""
 
     def __init__(
@@ -879,13 +879,6 @@ class AACLIPDetector(VisionLanguageADModel):
             loss_seg = current_seg_loss if loss_seg is None else loss_seg + current_seg_loss
 
         return dict(loss=loss, loss_cls=loss_cls, loss_seg=loss_seg)
-
-    def parse_losses(self, losses):
-        """Optimize the author total and report its components separately."""
-        return super().parse_losses({
-            f'{name[5:]}_component' if name.startswith('loss_') else name: value
-            for name, value in losses.items()
-        })
 
     def _predict_with_model(
         self,

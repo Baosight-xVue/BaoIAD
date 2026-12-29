@@ -39,7 +39,7 @@ python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py --pr
     test_dataloader.dataset.multi_class=False
 ```
 
-Override training epochs:
+The following example overrides the training duration. The RD training config uses an OCBE width of 64 for checkpoint compatibility. For the RD4AD bottleneck width, add `model.ocbe_width_per_group=128` to `--cfg-options` before training. Use the [RD4AD evaluation config](../../../configs/rd/README.md) with a matching width-128 checkpoint.
 
 ```bash
 python tools/train.py configs/rd/rd_wrn50_256_mvtec_strict.py --protocol author-reference \

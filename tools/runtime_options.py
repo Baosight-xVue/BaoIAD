@@ -29,3 +29,24 @@ def resume_checkpoint(work_dir):
     if not value or not checkpoint.is_file():
         raise FileNotFoundError(f"Invalid checkpoint recorded in {pointer}: {value!r}")
     return str(checkpoint)
+
+
+def apply_runtime_overrides(cfg) -> None:
+    """Apply compile settings after resolving command-line overrides."""
+    disable_compile = bool(
+        cfg.get('runtime_disable_compile', False)
+        or cfg.get('train_disable_compile', False)
+        or cfg.get('benchmark_disable_compile', False)
+    )
+    if not disable_compile:
+        return
+
+    os.environ['TORCH_COMPILE_DISABLE'] = '1'
+    os.environ['TORCHDYNAMO_DISABLE'] = '1'
+    for key in ['compile', 'compile_cfg', 'compile_options']:
+        cfg.pop(key, None)
+    model_wrapper_cfg = cfg.get('model_wrapper_cfg', None)
+    if isinstance(model_wrapper_cfg, dict):
+        wrapper_type = str(model_wrapper_cfg.get('type', ''))
+        if 'compile' in wrapper_type.lower():
+            cfg.pop('model_wrapper_cfg', None)

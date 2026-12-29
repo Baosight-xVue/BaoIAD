@@ -36,7 +36,7 @@ class ValidationProtocolGuardTests(unittest.TestCase):
             {'split': 'train', 'train_val_split_ratio': 0.2, 'train_val_split_subset': 'val'},
             {'type': 'MVTecAD2Dataset', 'split': 'val', 'test_mode': True},
             {'type': 'MVTecLOCODataset', 'split': 'validation'},
-            {'type': 'MVTecADDataset'},  # concrete Bao constructor defaults to train
+            {'type': 'MVTecADDataset'},  # concrete BaoIAD constructor defaults to train
             {'datasets': ({'split': 'train'}, {'dataset': {'split': 'development'}})},
         ]:
             with self.subTest(dataset=dataset):

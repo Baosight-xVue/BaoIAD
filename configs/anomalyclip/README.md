@@ -1,17 +1,19 @@
 ## AnomalyCLIP
 
-> AnomalyCLIP: Object-Agnostic Prompt Learning for Zero-Shot Anomaly Detection
+- **Paper**: [AnomalyCLIP: Object-agnostic Prompt Learning for Zero-shot Anomaly Detection](https://arxiv.org/abs/2310.18961)
+- **Implementation source**: [zqhang/AnomalyCLIP](https://github.com/zqhang/AnomalyCLIP) (`3911738c0867544f545a076ad78f3f11d9ecbfdf`)
+- **Category**: Vision-language
+- **Backbone**: CLIP ViT-L/14@336px
 
-- **Paper**: [publication](https://arxiv.org/abs/2310.18961)
-- **Implementation source**: [upstream repository](https://github.com/zqhang/AnomalyCLIP); revision: `3911738c0867544f545a076ad78f3f11d9ecbfdf`
-- **Category**: Vision-Language
-- **Backbone**: OpenCLIP-ViT/L-14
+AnomalyCLIP learns object-agnostic prompts for normal and anomalous regions while
+keeping CLIP frozen. The MVTec AD configuration trains the prompt learner on the
+labeled VisA test split. The VisA configuration reverses the roles of the two
+datasets.
 
-AnomalyCLIP learns object-agnostic text prompts that generalize across categories for zero-shot anomaly detection. The core idea is to decouple object-specific semantics from anomaly cues in CLIP's text encoder, learning universal anomaly descriptions that transfer to unseen categories. It uses learnable text prompts with an auxiliary classifier to separate object identity from anomaly information. At inference, the learned prompts are paired with CLIP's visual encoder to compute patch-level anomaly scores without any category-specific training data.
-
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|
-| [`anomalyclip_vitl14_336_518_mvtec_strict.py`](anomalyclip_vitl14_336_518_mvtec_strict.py) | MVTec AD reference configuration |
-| [`anomalyclip_vitl14_336_518_visa.py`](anomalyclip_vitl14_336_518_visa.py) | VisA |
+| [`anomalyclip_vitl14_336_518_mvtec_strict.py`](anomalyclip_vitl14_336_518_mvtec_strict.py) | Learn prompts on VisA and evaluate on MVTec AD |
+| [`anomalyclip_vitl14_336_518_visa.py`](anomalyclip_vitl14_336_518_visa.py) | Learn prompts on MVTec AD and evaluate on VisA |
+| [`anomalyclip_author_deploy.py`](anomalyclip_author_deploy.py) | Deployment on MVTec AD with the VisA epoch-15 prompt weights |

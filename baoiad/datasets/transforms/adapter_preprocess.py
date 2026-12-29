@@ -16,7 +16,7 @@ from baoiad.registry import TRANSFORMS
 
 @TRANSFORMS.register_module(force=True)
 class AdapterPreprocess(BaseTransform):
-    """Apply an exact source preprocessing pipeline to Bao array records.
+    """Apply an exact source preprocessing pipeline to BaoIAD array records.
 
     Supported methods are intentionally explicit. Images enter as HWC NumPy
     arrays (or CHW tensors) and leave as normalized HWC float32 NumPy arrays so

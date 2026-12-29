@@ -188,7 +188,7 @@ class CutPasteDetector(BaseADModel):
 
     Args:
         backbone: Backbone config or name.
-        proj_dim: Projection head output dimension (default 128, paper spec).
+        proj_dim: Override the last width in head_dims (default 128).
         num_classes: 2 (normal vs CutPaste) or 3 (normal, CutPaste, Scar).
         freeze_epochs: Legacy warmup length for epoch-based training, or the
             reference warmup steps when ``freeze_iters`` is unset.
@@ -201,7 +201,7 @@ class CutPasteDetector(BaseADModel):
         pre_cutpaste_jitter: Whether to apply ColorJitter to whole image before CutPaste.
     """
 
-    def __init__(self, backbone: Union[str, dict] = 'resnet18', proj_dim=128,
+    def __init__(self, backbone: Union[str, dict] = 'resnet18', proj_dim: Optional[int] = None,
                  num_classes=3, freeze_epochs=10,
                  freeze_iters: Optional[int] = None,
                  reference_total_iters=256,
@@ -238,13 +238,16 @@ class CutPasteDetector(BaseADModel):
 
         feat_dim = self._backbone_embedding_dim(self.train_embedding_source)
 
-        # Projection head aligned with pytorch-cutpaste reference:
-        # Linear → BatchNorm → ReLU for ALL layers including final
-        # Reference: pytorch-cutpaste/model.py:16-21
         head_dims = list(head_dims)
+        if not head_dims:
+            raise ValueError('head_dims must specify at least one projection layer')
+        if proj_dim is not None:
+            head_dims[-1] = proj_dim
+        if any(width <= 0 for width in head_dims):
+            raise ValueError('Projection widths must be positive')
         proj_layers = []
 
-        # All layers: Linear → BatchNorm → ReLU (matches original)
+        # Apply the same projection block to the final layer as to hidden layers.
         for i in range(len(head_dims)):
             in_dim = feat_dim if i == 0 else head_dims[i - 1]
             out_dim = head_dims[i]

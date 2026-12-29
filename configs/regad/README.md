@@ -1,17 +1,18 @@
 ## RegAD
 
-> RegAD: Registration Based Few-Shot Anomaly Detection
+- **Paper**: [Registration based Few-Shot Anomaly Detection](https://arxiv.org/abs/2207.07361)
+- **Implementation source**: [MediaBrain-SJTU/RegAD](https://github.com/MediaBrain-SJTU/RegAD) (`5e2c1f8c18d302b0354471567846fee3ed2ff063`)
+- **Category**: Few-shot registration
+- **Backbone**: ResNet-18
 
-- **Paper**: [publication](https://arxiv.org/abs/2207.07361)
-- **Implementation source**: [upstream repository](https://github.com/MediaBrain-SJTU/RegAD); revision: `5e2c1f8c18d302b0354471567846fee3ed2ff063`
-- **Category**: Memory Bank
-- **Backbone**: WRN-50-2
+RegAD aligns feature maps with spatial transformers. The model augments four
+normal support images and fits a Gaussian at each feature location. The peak
+of the Mahalanobis distance map gives the image score. Both configurations
+use ResNet-18 and 224 px inputs despite the filenames.
 
-RegAD performs few-shot anomaly detection by learning spatial registration between test and support images. The key innovation is learning a category-agnostic registration network that aligns test images with normal reference images, making anomalies visible as registration errors. During training, the registration network learns to align normal image pairs using spatial transformations. At inference, the registration error between the test image and its nearest normal reference serves as the anomaly score, requiring only a few normal examples per category.
-
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|
-| [`regad_wrn50_256_mvtec_strict.py`](regad_wrn50_256_mvtec_strict.py) | MVTec AD reference configuration |
+| [`regad_wrn50_256_mvtec_strict.py`](regad_wrn50_256_mvtec_strict.py) | Four-shot MVTec AD with 224 px inputs |
 | [`regad_wrn50_256_visa.py`](regad_wrn50_256_visa.py) | VisA |

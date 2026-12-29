@@ -127,3 +127,85 @@ def test_source_inventory_rejects_local_changes(tmp_path):
     file.write_bytes(b"edit")
     with pytest.raises(ValueError, match="tracked source"):
         build("source", spec, tmp_path)
+
+
+@pytest.mark.parametrize("tensor", [True, False])
+def test_stored_maps_survive_cpu_buffer_reuse(tensor):
+    def collect(first):
+        buf = torch.zeros(1, 1) if tensor else np.zeros((1, 1), dtype=np.float32)
+        rows = []
+        for key, value in [("a", first), ("b", 2)]:
+            buf[...] = value
+            rows.append(_prediction_dict({"pred_anomaly_map": buf}, {"input_id": key},
+                                         preserve_scalar_dtype=True))
+        return rows
+
+    report = compare_predictions(collect(1), collect(9))
+    assert not report["all_bitwise"]
+    assert report["rows"][0]["fields"]["pred_anomaly_map"]["max_abs"] == 8
+    assert report["rows"][1]["fields"]["pred_anomaly_map"]["bitwise"]
+
+
+@pytest.mark.parametrize("field,value", [
+    ("pred_score", np.ones(2)),
+    ("pred_score", 1 + 2j),
+    ("pred_anomaly_map", 0.5),
+    ("pred_anomaly_map", np.ones(3)),
+    ("pred_anomaly_map", np.ones((2, 1, 2, 3))),
+])
+def test_malformed_fields_fail_even_when_both_models_agree(field, value):
+    rows = [{"input_id": "a", field: value}]
+    with pytest.raises(ValueError, match=field):
+        check_predictions(rows, ["a"], [field])
+    with pytest.raises(ValueError, match=field):
+        compare_predictions(rows, rows)
+
+
+def test_threshold_accepts_a_single_element_score():
+    rows = [dict(input_id="a", pred_score=[0.5])]
+    assert compare_predictions(rows, rows, threshold=0.5)["alarm_changes"] == 0
+
+
+def test_half_precision_tolerance_uses_unrounded_limit():
+    ref = np.zeros((2, 2), dtype=np.float16)
+    candidate = ref.copy()
+    candidate[0, 0] = np.nextafter(np.float16(1e-6), np.float16(0))
+    candidate[1, 0] = np.float16(1e-6)
+    assert float(candidate[0, 0]) < 1e-6 < float(candidate[1, 0])
+    report = compare_predictions(
+        [dict(input_id="a", pred_anomaly_map=ref)],
+        [dict(input_id="a", pred_anomaly_map=candidate)],
+    )
+    field = report["rows"][0]["fields"]["pred_anomaly_map"]
+    assert not report["all_within_tolerance"]
+    assert field["max_abs"] == float(candidate[1, 0])
+    assert field["first_outside"] == [1, 0]
+
+
+def test_duplicate_path_spellings_require_distinct_visits(tmp_path, monkeypatch):
+    from baoiad.deploy.strict import validation_inputs
+
+    monkeypatch.chdir(tmp_path)
+    image = tmp_path / "a.png"
+    image.touch()
+    entries = [dict(img_path="./a.png", input_id="visit:1"), dict(img_path=image, input_id="visit:2")]
+    with pytest.raises(ValueError, match="Repeated images"):
+        validation_inputs(entries)
+    assert validation_inputs(entries, allow_repeats=True)[1:] == (["visit:1", "visit:2"], 1)
+
+
+def test_path_aliases_without_explicit_visit_ids_are_rejected(tmp_path, monkeypatch):
+    from baoiad.deploy.strict import validation_inputs
+
+    monkeypatch.chdir(tmp_path)
+    entries = [{"img_path": "a.png"}, {"img_path": "./a.png"}]
+    with pytest.raises(ValueError, match="unique input IDs"):
+        validation_inputs(entries, allow_repeats=True)
+    assert entries[1]["img_path"] == "./a.png"
+
+
+def test_empty_source_path_does_not_turn_into_the_current_directory():
+    from baoiad.deploy.strict import validation_inputs
+
+    with pytest.raises(ValueError, match="img_path"):
+        validation_inputs({"img_path": ""})

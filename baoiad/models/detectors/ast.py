@@ -21,7 +21,7 @@ import torch.nn.functional as F
 from baoiad.checkpoint import load_checkpoint as load_baoiad_checkpoint
 from baoiad.models.predict_utils import build_predict_results
 from baoiad.registry import MODELS
-from baoiad.models.base_ad_model import BaseADModel
+from baoiad.models.base_ad_model import BaseADModel, TotalLossMixin
 
 
 def positional_encoding_2d(dim: int, height: int, width: int) -> torch.Tensor:
@@ -282,7 +282,7 @@ class StudentCNN(nn.Module):
 
 
 @MODELS.register_module(force=True)
-class ASTDetector(BaseADModel):
+class ASTDetector(TotalLossMixin, BaseADModel):
     """AST detector with official two-stage and legacy joint modes."""
 
     VALID_PHASES = {'joint', 'teacher', 'student'}

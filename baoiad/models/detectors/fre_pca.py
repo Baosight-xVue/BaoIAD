@@ -103,7 +103,7 @@ class PaperShapedFRECore(nn.Module):
 
 @MODELS.register_module()
 class PaperShapedFREPCADetector(_FitDetector):
-    """One-pass, zero-gradient PCA FRE under Bao's statistical fit runner."""
+    """One-pass, zero-gradient PCA FRE under BaoIAD's statistical fit runner."""
 
     fit_passes = 1
 

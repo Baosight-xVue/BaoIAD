@@ -1,23 +1,28 @@
 ## CutPaste
 
-> CutPaste: Self-Supervised Learning for Anomaly Detection and Segmentation
-
-- **Paper**: [publication](https://arxiv.org/abs/2104.04015)
-- **Implementation source**: [upstream repository](https://github.com/Runinho/pytorch-cutpaste); revision: `10d8bf71df76d3a97f0106efee1d76f81d983149`
-- **Category**: Other
+- **Paper**: [CutPaste: Self-Supervised Learning for Anomaly Detection and Localization](https://arxiv.org/abs/2104.04015)
+- **Implementation source**: [Runinho/pytorch-cutpaste](https://github.com/Runinho/pytorch-cutpaste) (`10d8bf71df76d3a97f0106efee1d76f81d983149`)
+- **Category**: Self-supervised learning
 - **Backbone**: ResNet-18
 
-CutPaste creates synthetic anomalies by cut-and-paste augmentation of training patches, then trains a binary classifier to distinguish normal from augmented samples. The key idea is that self-supervised classification on synthetic anomalies provides a good proxy for real anomaly detection. During training, patches are either cut out and pasted at random locations (CutPaste) or swapped between images (CutSwap), and a classifier learns to detect these perturbations. At inference, the classifier's anomaly probability serves as the detection score.
+The default classifier distinguishes normal images, CutPaste augmentations and
+narrow CutPaste-Scar augmentations. Once the Gaussian model is fitted to normal
+embeddings, the image score is the Mahalanobis distance to that distribution.
+Without a fitted model, the classifier fallback uses one minus the normal-class
+probability.
 
-### Configs
+An explicit `proj_dim` sets the final projection width. When loading an older
+custom checkpoint, match its trained width or omit `proj_dim` to keep
+`head_dims[-1]`. The supplied configuration uses 128 for both.
+
+### Configurations
 
 | Config | Description |
 |--------|-------------|
 | [`cutpaste_rn18_256_mvtec_strict.py`](cutpaste_rn18_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`cutpaste_rn18_256_visa.py`](cutpaste_rn18_256_visa.py) | VisA |
 
-The [community GDE config](cutpaste_rn18_256_mvtec_community_gde.py) evaluates
-the image-level scorer from Runinho revision `10d8bf71df76d3a97f0106efee1d76f81d983149`.
-Pass a matching BaoIAD ResNet-18 checkpoint to `tools/test.py`. Set the same
-category and dataset root for the train and test loaders. The normal training
-images supply the Gaussian fit, and the output is an image anomaly score.
+For the [community GDE config](cutpaste_rn18_256_mvtec_community_gde.py), pass
+a matching ResNet-18 checkpoint to `tools/test.py`. Set the same category and
+dataset root for both loaders. This scorer fits the Gaussian on normal training
+images and returns image scores only.

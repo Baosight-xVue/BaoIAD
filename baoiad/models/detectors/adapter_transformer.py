@@ -1,4 +1,4 @@
-"""Native Bao adapters for transformer and PatchFlow Anomalib cores."""
+"""Native BaoIAD adapters for transformer and PatchFlow Anomalib cores."""
 
 from __future__ import annotations
 

@@ -1,15 +1,15 @@
 ## PaDiM
 
-> PaDiM: A Patch Distribution Modeling Framework for Anomaly Detection
+- **Paper**: [PaDiM: a Patch Distribution Modeling Framework for Anomaly Detection and Localization](https://arxiv.org/abs/2011.08785)
+- **Implementation source**: [open-edge-platform/anomalib](https://github.com/open-edge-platform/anomalib) (`0ef8ab1e43340bddf4d92d1f046c3d34a83af6b0`)
+- **Category**: Density estimation
+- **Backbone**: Wide ResNet-50-2 or ResNet-18
 
-- **Paper**: [publication](https://arxiv.org/abs/2011.08785)
-- **Implementation source**: [upstream repository](https://github.com/open-edge-platform/anomalib); revision: `0ef8ab1e43340bddf4d92d1f046c3d34a83af6b0`
-- **Category**: Memory Bank
-- **Backbone**: WRN-50-2
+PaDiM fits a separate multivariate Gaussian to normal patch features at each spatial
+position. A test patch receives its Mahalanobis distance to the Gaussian at the same
+position. The fitted statistics depend on the feature channels and the input crop.
 
-PaDiM models the distribution of patch-level features using multivariate Gaussian distributions per spatial position for anomaly detection. The key idea is that normal patches at each position follow a Gaussian distribution, and anomalies deviate from their position-specific distribution. No training is required beyond extracting features and computing per-position mean and covariance from normal images. At inference, the Mahalanobis distance from each test patch to its position-specific Gaussian serves as the anomaly score.
-
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|

@@ -87,37 +87,45 @@ def collect_test_images(data_root, img_size, use_clip_norm):
     return images
 
 
-def _try_forward(model, inp):
-    """Try predict, then tensor, then bare forward. Return (result, mode_str)."""
-    for mode_name, call in [
-        ('predict', lambda: model.forward(inp, mode='predict')),
-        ('tensor', lambda: model.forward(inp, mode='tensor')),
-        ('bare', lambda: model.forward(inp)),
-    ]:
+def _select_forward(model, inp):
+    """Probe once. A later failure must invalidate the run, not change its scope."""
+    for mode in ('predict', 'tensor'):
         try:
-            return call(), mode_name
+            model.forward(inp, mode=mode)
         except Exception:
             continue
-    raise RuntimeError('All forward modes failed')
+        return mode
+    model.forward(inp)
+    return 'bare'
 
 
-def _setup_dummy_banks(model, device):
-    """Best-effort setup of dummy internal state for memory-bank models."""
-    dummy = torch.randn(1, 3, 256, 256).to(device)
-
-    # PatchCore / MemoryBankHead — set numpy memory_bank
+def _setup_dummy_banks(model, device, img_size=256):
+    """Prepare synthetic state outside the timed loop."""
+    dummy = torch.randn(1, 3, img_size, img_size, device=device)
     head = getattr(model, 'head', None)
     if head is not None:
         if hasattr(head, 'memory_bank'):
-            feat_dim = 512
-            try:
-                with torch.no_grad():
-                    feats = model.extract_feat(dummy)
-                f = feats[0] if isinstance(feats, (list, tuple)) else feats
-                feat_dim = f.reshape(f.shape[0], -1).shape[-1]
-            except Exception:
-                pass
-            head.memory_bank = np.random.randn(10000, feat_dim).astype(np.float32)
+            with torch.no_grad():
+                feats = model.extract_feat(dummy)
+            if hasattr(head, '_build_nn_index_from_bank'):
+                # PatchCore concatenates pooled channels at each spatial location.
+                channels = sum(feat.shape[1] for feat in feats)
+                head.memory_bank = np.random.default_rng(0).standard_normal(
+                    (10000, channels), dtype=np.float32)
+                head._build_nn_index_from_bank()
+            else:
+                # Fit the kNN transform and index on the complete synthetic grid.
+                # Subsampling a single image can leave fewer than k descriptors.
+                grid_size = feats[0].shape[-2] * feats[0].shape[-1]
+                if grid_size < head.num_neighbors:
+                    raise ValueError('Synthetic feature grid is smaller than num_neighbors')
+                selection = head.feature_selection
+                try:
+                    head.feature_selection = 'full'
+                    head.loss(feats)
+                    head.fit()
+                finally:
+                    head.feature_selection = selection
 
         # memory-bank head — set per-layer feature stats
         if hasattr(head, 'mean_list'):
@@ -217,11 +225,7 @@ def benchmark_one(method, data_root, device, warmup=10, runs=100, config=None):
         traceback.print_exc()
         return None
 
-    # Memory bank setup
-    try:
-        _setup_dummy_banks(model, device)
-    except Exception:
-        pass
+    _setup_dummy_banks(model, device, img_size)
 
     # Load images
     images = collect_test_images(data_root, img_size, is_vl)
@@ -233,17 +237,17 @@ def benchmark_one(method, data_root, device, warmup=10, runs=100, config=None):
     # Detect which forward mode works (prefer predict)
     sample_inp = images[0].unsqueeze(0).to(device)
     with torch.no_grad():
-        _, best_mode = _try_forward(model, sample_inp)
-    if best_mode != 'predict':
-        print(f"  NOTE: using mode='{best_mode}' (predict unavailable)")
-    forward_mode = best_mode
+        forward_mode = _select_forward(model, sample_inp)
+    if forward_mode != 'predict':
+        print(f"  NOTE: using mode='{forward_mode}' (predict unavailable)")
+    forward_args = {} if forward_mode == 'bare' else {'mode': forward_mode}
 
     # ---- Warmup ----
     with torch.no_grad():
         for img in images:
             inp = img.unsqueeze(0).to(device)
             for _ in range(warmup):
-                _try_forward(model, inp)
+                model.forward(inp, **forward_args)
 
     # ---- Timed runs ----
     per_image_ms = []
@@ -254,7 +258,7 @@ def benchmark_one(method, data_root, device, warmup=10, runs=100, config=None):
             for _ in range(runs):
                 torch.cuda.synchronize(device)
                 t0 = time.perf_counter()
-                _try_forward(model, inp)
+                model.forward(inp, **forward_args)
                 torch.cuda.synchronize(device)
                 t1 = time.perf_counter()
                 times.append(t1 - t0)
@@ -315,6 +319,8 @@ def main():
         help='Allow legacy pickle checkpoints from a verified source (can execute code).',
     )
     args = parser.parse_args()
+    if args.warmup < 0 or args.runs < 1:
+        parser.error('--warmup must be nonnegative and --runs must be positive')
 
     from baoiad.runtime import configure_offline_mode
 

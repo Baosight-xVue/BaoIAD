@@ -23,6 +23,19 @@ from baoiad.registry import MODELS
 logger = logging.getLogger(__name__)
 
 
+class TotalLossMixin:
+    """Use the detector's explicit total and keep its components as metrics."""
+
+    def parse_losses(self, losses: Dict[str, Tensor]) -> Tuple[Tensor, Dict[str, Tensor]]:
+        # MMEngine sums every key containing "loss", including detached values.
+        metrics = {'loss': losses['loss']}
+        for name, value in losses.items():
+            if name != 'loss':
+                component = name.removeprefix('loss_').removesuffix('_loss')
+                metrics[f'{component}_component'] = value.detach()
+        return super().parse_losses(metrics)
+
+
 class BaseADModel(BaseModel):
     """Base class for all anomaly detection models.
 

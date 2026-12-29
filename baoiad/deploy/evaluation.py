@@ -24,6 +24,22 @@ def _prediction_fields(record: dict) -> set[str]:
     }
 
 
+def _prediction_array(name: str, value) -> np.ndarray:
+    """Validate the per-image field before comparison or fingerprinting."""
+    array = np.asarray(value)
+    if name in {'pred_score', 'pred_score_std', 'pred_score_mean', 'pred_score_max',
+                'pred_max_score', 'pred_nfa_score', 'pred_release_score',
+                'pred_normalized_score', 'pred_score_logit'}:
+        if array.size != 1 or array.dtype.kind not in 'biuf':
+            raise ValueError(f'{name} must contain one real image score.')
+    if name in {'pred_anomaly_map', 'pred_anomaly_map_raw', 'pred_nfa_anomaly_map',
+                'pred_raw_anomaly_map', 'pred_release_anomaly_map',
+                'pred_anomaly_map_source_float16', 'pred_anomaly_map_binary'}:
+        if array.ndim not in (2, 3) or not array.size or array.dtype.kind not in 'biuf':
+            raise ValueError(f'{name} must be a nonempty H×W or C×H×W array of real values.')
+    return array
+
+
 def synchronize(device: str) -> None:
     if device.startswith('cuda'):
         import torch
@@ -195,7 +211,8 @@ def compare_predictions(reference: list[dict], candidate: list[dict], *,
             raise ValueError(f'Prediction field coverage differs for {identity}.')
         checks = {}
         for name in sorted(names):
-            a, b = np.asarray(original[name]), np.asarray(converted[name])
+            a = _prediction_array(name, original[name])
+            b = _prediction_array(name, converted[name])
             shape_equal = a.shape == b.shape
             numeric = a.dtype.kind in 'biufc' and b.dtype.kind in 'biufc'
             if not a.size or not b.size or (not numeric and name != 'explanation'):
@@ -215,10 +232,7 @@ def compare_predictions(reference: list[dict], candidate: list[dict], *,
                 and a.dtype.kind in 'fc'
                 and b.dtype.kind in 'fc'
             )
-            close = (
-                bool(shape_equal and finite and np.allclose(b, a, atol=atol, rtol=rtol))
-                if continuous else exact
-            )
+            close = exact
             if numeric and shape_equal and finite and a.size:
                 difference_dtype = (
                     np.complex128
@@ -235,10 +249,13 @@ def compare_predictions(reference: list[dict], candidate: list[dict], *,
                         ratio = float((errors[nonzero] / np.abs(base[nonzero])).max())
                     if np.isfinite(ratio):
                         max_relative = ratio
-                if not close:
-                    outside = ~np.isclose(b, a, atol=atol, rtol=rtol) if continuous else a != b
+                if not exact:
+                    # Use the same precision as max_abs, even for FP16 inputs.
+                    outside = errors > (atol + rtol * np.abs(base)) if continuous else a != b
                     if np.any(outside):
                         first_outside = [int(i) for i in np.unravel_index(np.argmax(outside), a.shape)]
+                    elif continuous:
+                        close = True
             else:
                 delta = None
             item = fields.setdefault(name, dict(exact=0, bitwise=0, within_tolerance=0, count=0, max_abs=0.0, max_relative=None))
@@ -258,8 +275,9 @@ def compare_predictions(reference: list[dict], candidate: list[dict], *,
         if threshold is not None:
             if not np.isfinite(threshold) or 'pred_score' not in names:
                 raise ValueError('Alarm comparison needs a finite threshold and native pred_score.')
-            record['alarm_changed'] = bool((float(original['pred_score']) >= threshold) !=
-                                          (float(converted['pred_score']) >= threshold))
+            original_score = np.asarray(original['pred_score']).item()
+            converted_score = np.asarray(converted['pred_score']).item()
+            record['alarm_changed'] = bool((original_score >= threshold) != (converted_score >= threshold))
         rows.append(record)
     result = dict(count=len(rows), atol=atol, rtol=rtol, fields=fields, rows=rows,
                   all_bitwise=all(v['bitwise'] == v['count'] for v in fields.values()),

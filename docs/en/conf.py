@@ -13,6 +13,7 @@ from importlib.util import find_spec
 # add these directories to sys.path here. If the directory is relative to the
 # documentation root, use os.path.abspath to make it absolute.
 sys.path.insert(0, os.path.abspath("../.."))
+sys.path.insert(0, os.path.abspath(".."))
 
 # -- Project information -----------------------------------------------------
 
@@ -28,6 +29,7 @@ release = "1.2.0"
 # Add any Sphinx extension module names here, as strings.
 extensions = [
     "myst_parser",
+    "repo_links",
     "sphinx.ext.autodoc",
 ]
 
@@ -125,10 +127,7 @@ myst_enable_extensions = [
 
 myst_heading_anchors = 3
 
-# BaoIAD docs intentionally link to many repo-root sources (configs/, tools/,
-# baoiad/) that are not Sphinx source documents. Treat MyST
-# markdown links as links instead of unresolved cross-reference targets. RST
-# toctrees still own documentation reachability.
+# repo_links resolves both Sphinx pages and files outside the language tree.
 myst_all_links_external = True
 
 # -- Options for copybutton --------------------------------------------------

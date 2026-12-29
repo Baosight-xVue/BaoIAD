@@ -264,7 +264,7 @@ def author_host(dataset: str, source_root: Path, weights: Path, categories: list
     if dataset not in BRANCH_SETTINGS or not categories or len(set(categories)) != len(categories):
         raise ValueError("AnoVL requires a branch and the ordered unique classes of its release.")
     if digest_file(Path(inspect.getfile(AnoVLAuthorDetector))) != DETECTOR_SHA256:
-        raise ValueError("The installed Bao AnoVL detector is outside the accepted source identity.")
+        raise ValueError("The installed BaoIAD AnoVL detector is outside the accepted source identity.")
     if torch.is_inference_mode_enabled():
         raise ValueError("AnoVL gradients require a host outside inference_mode.")
     seed, deterministic = BRANCH_SETTINGS[dataset]

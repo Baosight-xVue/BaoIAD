@@ -24,6 +24,8 @@ CutPaste 的已拟合检查点新增均值和逆协方差两个缓冲区。旧�
 
 常规 TorchScript 加载保留默认模式。对已经验证的图可在推理、验证或计时命令中加 `--torchscript-mode exact`。批量变化时，`baoiad.deploy.bundle.reexport_torchscript` 支持用训练集正常样本同时准备完整批和尾批。每个网络组件按自己实际收到的首维选择执行图。模型本身必须支持这些输入。PatchCore 的 ONNX 编码器及宿主评分见 [专用说明](patchcore_onnx.md)。
 
+批量预测时，建议随每个输出返回访问标识或图像路径。标识能唯一匹配时，BaoIAD 按输入顺序还原结果。两者都没有时，模型须保持批内顺序。分组评分时，每次访问都应返回独立的样本对象。
+
 ## AnomalyCLIP 的两种部署路径
 
 从受信任的原生 FP32 包重建 OpenVINO 组件时，使用 518 × 518、批量 1 的作者模型。运行环境中须有 OpenVINO 和 PyTorch。可在单独的导出进程里执行以下代码，保存返回的清单摘要。

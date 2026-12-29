@@ -1,29 +1,31 @@
-## CFlow-AD
+## CFLOW-AD
 
-> CFlow-AD: Real-Time Unsupervised Anomaly Detection with Localization via Conditional Normalizing Flows
+- **Paper**: [CFLOW-AD: Real-Time Unsupervised Anomaly Detection with Localization via Conditional Normalizing Flows](https://arxiv.org/abs/2107.12571)
+- **Implementation source**: [gudovskiy/cflow-ad](https://github.com/gudovskiy/cflow-ad) (`b2ebf9e673a0aa46992a3b18367ec066a57bba89`)
+- **Category**: Normalizing flow
+- **Backbone**: Wide ResNet-50-2
 
-- **Paper**: [publication](https://arxiv.org/abs/2107.12571)
-- **Implementation source**: [upstream repository](https://github.com/gudovskiy/cflow-ad); revision: `b2ebf9e673a0aa46992a3b18367ec066a57bba89`
-- **Category**: Normalizing Flow
-- **Backbone**: WRN-50-2
+CFLOW-AD fits a separate conditional flow at each feature scale. The detector
+combines the spatial likelihoods into one anomaly map and uses its maximum as the
+image score. The set of images used for normalization affects both outputs.
 
-CFlow-AD detects anomalies by estimating the likelihood of visual features using conditional normalizing flows. Normalizing flows learn an invertible mapping from the feature distribution to a standard normal distribution, where low-likelihood regions correspond to anomalies. During training, the flow model is trained on normal features to maximize their log-likelihood. At inference, the negative log-likelihood of test features under the learned flow serves as the anomaly score, enabling both image-level detection and pixel-level localization.
+### Configurations
 
-### Configs
+For MVTec AD, run validation and testing on one process so each layer's
+likelihoods are normalized over the full category. Direct `predict` calls
+and the VisA configuration normalize within each batch. Set
+`model.cohort_normalization=False` to use that behavior on MVTec AD.
 
-The strict MVTec validation and test loops normalize per-layer likelihoods over a
-complete category on one process. Direct `predict` and the VisA configuration use
-batch-local scoring. Set `model.cohort_normalization=False` to select batch-local
-scoring. The strict MVTec input pipeline uses PIL Lanczos square resizing,
-torchvision normalization, and nearest-neighbor mask resizing with unmodified
-mask values. WRN-50-2 uses the author's reflection padding. The strict training
-config uses FrEIA's native soft permutations,
-samples fiber order from the CPU random stream, and drops the incomplete training
-image batch. A fresh worker iterator starts each sub-epoch. The strict
-evaluator treats every nonzero mask pixel as anomalous and saves the decoder
-checkpoint selected by pixel AUROC. It computes AUPRO using the release's
-1,000 descending thresholds, filled eight-connected components and the retained
-FPR range up to 0.30.
+The MVTec AD pipeline resizes images with Lanczos interpolation and masks
+with nearest-neighbor interpolation. It uses reflection padding in the
+encoder and FrEIA's soft permutations in the decoders. Each sub-epoch
+starts new workers, samples the fiber order from the CPU random stream
+and drops the final incomplete training batch.
+
+Every nonzero mask pixel counts as anomalous. AUPRO uses 1,000 descending
+thresholds, filled eight-connected components and the FPR range up to 0.30.
+The checkpoint hook selects by pixel AUROC. The benchmark tracks the best
+value of each metric separately.
 
 | Config | Description |
 |--------|-------------|

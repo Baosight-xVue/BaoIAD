@@ -5,12 +5,39 @@ from typing import Mapping, Optional, Sequence
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 from baoiad.structures import ADDataSample
 
 
 # Keep the public float API outside deployment validation.
 preserve_score_dtype = ContextVar("preserve_score_dtype", default=False)
+
+
+def gaussian_blur_bchw(x: torch.Tensor, sigma: float) -> torch.Tensor:
+    """Smooth each anomaly map with a zero-padded Gaussian kernel."""
+    if sigma <= 0:
+        return x
+    radius = max(int(round(4 * sigma)), 1)
+    kernel_size = 2 * radius + 1
+    coord = torch.arange(kernel_size, device=x.device, dtype=x.dtype) - radius
+    kernel_1d = torch.exp(-(coord ** 2) / (2 * sigma * sigma))
+    kernel_1d = kernel_1d / kernel_1d.sum()
+    kernel_2d = torch.outer(kernel_1d, kernel_1d)
+    kernel = kernel_2d.view(1, 1, kernel_size, kernel_size).repeat(
+        x.shape[1], 1, 1, 1)
+    return F.conv2d(x, kernel, padding=radius, groups=x.shape[1])
+
+
+def scipy_gaussian_blur_bchw(x: torch.Tensor, sigma: float) -> torch.Tensor:
+    """Smooth each spatial map with SciPy's reflected boundaries in FP32."""
+    if sigma <= 0:
+        return x
+    from scipy.ndimage import gaussian_filter
+
+    maps = x.detach().float().cpu().numpy()
+    blurred = gaussian_filter(maps, sigma=(0, 0, sigma, sigma))
+    return torch.from_numpy(blurred).to(device=x.device, dtype=x.dtype)
 
 
 def _scalar(value):

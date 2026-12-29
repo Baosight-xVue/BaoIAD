@@ -1,17 +1,18 @@
 ## Dinomaly
 
-> Dinomaly: Less Is More in Anomaly Detection
+- **Paper**: [Dinomaly: The Less Is More Philosophy in Multi-Class Unsupervised Anomaly Detection](https://arxiv.org/abs/2405.14325)
+- **Implementation source**: [guojiajeremy/Dinomaly](https://github.com/guojiajeremy/Dinomaly) (`c5c76d01a2bd7212f1c4b7dfdad14902d0f48cfe`)
+- **Category**: Feature reconstruction
+- **Backbone**: DINOv2 ViT-B/14 with registers
 
-- **Paper**: [publication](https://arxiv.org/abs/2405.14325)
-- **Implementation source**: [upstream repository](https://github.com/guojiajeremy/Dinomaly); revision: `c5c76d01a2bd7212f1c4b7dfdad14902d0f48cfe`
-- **Category**: Knowledge Distillation
-- **Backbone**: DINOv2-ViT-B/14
+Dinomaly-B reconstructs features from a frozen DINOv2 encoder. The MVTec AD
+configuration trains one model across all 15 categories on 392 px center crops. The
+image score averages the highest 1% of values in the smoothed anomaly map.
 
-Dinomaly uses DINOv2 as a frozen encoder with a lightweight decoder for anomaly detection. The key innovation is using DINOv2's powerful self-supervised features with minimal architectural overhead — only a simple reconstruction decoder is trained. During training, the decoder learns to reconstruct DINOv2 features of normal images. At inference, the reconstruction error in feature space serves as the anomaly score, with both image-level and pixel-level localization.
-
-### Configs
+### Configurations
 
 | Config | Description |
 |--------|-------------|
-| [`dinomaly_392_mvtec_strict.py`](dinomaly_392_mvtec_strict.py) | MVTec AD reference configuration |
+| [`dinomaly_392_mvtec_strict.py`](dinomaly_392_mvtec_strict.py) | Joint training on 15 MVTec AD categories |
 | [`dinomaly_392_visa.py`](dinomaly_392_visa.py) | VisA |
+| [`dinomaly_author_release.py`](dinomaly_author_release.py) | Dinomaly-B release inference on MVTec AD or VisA |

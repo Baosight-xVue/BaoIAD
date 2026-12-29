@@ -68,6 +68,7 @@ class NSATrainDataset(BaseDataset):
         pipeline: Optional[List[dict]] = None,
         multi_class: bool = False,
         author_source_init: bool = False,
+        median_filter_radius: int = 5,
         **kwargs,
     ) -> None:
         del multi_class  # NSA trains per category, but keep signature benchmark-compatible.
@@ -75,6 +76,7 @@ class NSATrainDataset(BaseDataset):
         self.anomaly_ratio = float(anomaly_ratio)
         self.use_logistic_labels = bool(use_logistic_labels)
         self.author_source_init = author_source_init
+        self.median_filter_radius = median_filter_radius
 
         if not hasattr(Image, 'ANTIALIAS'):
             Image.ANTIALIAS = Image.Resampling.LANCZOS  # type: ignore[attr-defined]
@@ -217,6 +219,7 @@ class NSATrainDataset(BaseDataset):
                 min_object_pct=MIN_OBJECT_PCT.get(cls_name),
                 min_overlap_pct=MIN_OVERLAP_PCT.get(cls_name),
                 label_mode='logistic-intensity' if self.use_logistic_labels else 'intensity',
+                median_filter_radius=self.median_filter_radius,
                 skip_background=BACKGROUND_PARAMS.get(cls_name),
                 intensity_logistic_params=INTENSITY_LOGISTIC_PARAMS.get(cls_name, DEFAULT_LOGISTIC_PARAMS),
                 num_patches=NUM_PATCHES.get(cls_name, DEFAULT_NUM_PATCHES),

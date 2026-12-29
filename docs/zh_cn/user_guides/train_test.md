@@ -11,6 +11,8 @@ python tools/train.py configs/patchcore/patchcore_wrn50_256_mvtec_strict.py --pr
     --work-dir runs/patchcore
 ```
 
+RD 训练配置沿用宽度为 64 的 OCBE，兼容已有权重。若要使用 RD4AD 的瓶颈宽度，在训练时通过 `--cfg-options model.ocbe_width_per_group=128` 指定。使用[作者评估配置](../../../configs/rd/README.md)时需要匹配的宽度 128 权重。
+
 ### 单类别训练
 
 ```bash

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Bao-native adapters for the multimodal and zero-shot Adapter methods."""
+"""BaoIAD adapters for multimodal and zero-shot methods."""
 
 from __future__ import annotations
 
@@ -136,7 +136,7 @@ class AnomalyVFMDetector(AdapterDetector):
     def forward(self, inputs, data_samples=None, mode: str = "tensor"):
         inputs = self._stack_inputs(inputs)
         if mode == "loss":
-            raise RuntimeError("AnomalyVFM is pretrained zero-shot and has no Bao training loss.")
+            raise RuntimeError("AnomalyVFM is pretrained zero-shot and has no BaoIAD training loss.")
         if mode == "predict":
             return self._predict(inputs, data_samples)
         if mode == "tensor":
@@ -487,7 +487,7 @@ class VLMADDetector(AdapterDetector):
     def forward(self, inputs, data_samples=None, mode: str = "tensor"):
         del inputs
         if mode == "loss":
-            raise RuntimeError("VLM-AD is inference-only and has no differentiable Bao loss.")
+            raise RuntimeError("VLM-AD is inference-only and has no differentiable BaoIAD loss.")
         if mode == "predict":
             return self._predict_paths(data_samples)
         if mode == "tensor":
