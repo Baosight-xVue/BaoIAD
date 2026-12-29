@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetch only the two public checkpoints required by the CPU model tests.
+# Fetch the public checkpoints required by the CPU model tests.
 set -euo pipefail
 
 fetch_weight() {
@@ -22,3 +22,6 @@ fetch_weight "pretrained/open_clip/$clip" \
 fetch_weight "pre_trained/$dino" \
     73182a088cf94833c94b1666d1c99e02fe87e2007bff57b564fb6206e25dba71 \
     "https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/$dino"
+fetch_weight "${TORCH_HOME:-$HOME/.cache/torch}/hub/checkpoints/resnet18-f37072fd.pth" \
+    f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec \
+    "https://download.pytorch.org/models/resnet18-f37072fd.pth"

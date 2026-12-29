@@ -224,6 +224,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
+            ~/.cache/torch/hub/checkpoints/resnet18-f37072fd.pth
             pre_trained/dinov2_vitb14_reg4_pretrain.pth
             pretrained/open_clip/vit_b_16_plus_240-laion400m_e32-699c4b84.pt
           key: optional-weights-${{ hashFiles('.github/scripts/optional_weights.sh') }}
