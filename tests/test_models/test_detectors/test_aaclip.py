@@ -149,7 +149,7 @@ class TestAACLIPDetector(TestCase):
             clip_model='ViT-L-14-336',
             pretrained='openai',
             image_size=8,
-            reference_root='.refs/AA-CLIP',
+            reference_root='third_party/AA-CLIP',
             levels=[6],
             text_adapt_until=1,
             image_adapt_until=1,

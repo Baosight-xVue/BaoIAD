@@ -1,6 +1,6 @@
 # Deployment
 
-The deployment catalog lists candidate graph boundaries for 51 methods. The manuscript evaluates 49 of them, excluding DFM and VLM-AD. For the Amazon PatchCore WR50 ONNX profile, see PATCHCORE_ONNX.md in the source root. X2Paddle 1.6.0 needs onnx.mapping for conversion. Use ONNX 1.17.0 in a separate converter environment and set BAOIAD_PADDLE_CONVERTER_PYTHON to its absolute Python executable path.
+The deployment catalog lists candidate graph boundaries for 51 methods. The paper evaluates 49 of them, excluding DFM and VLM-AD. For the Amazon PatchCore WR50 ONNX profile, see [PatchCore ONNX](patchcore_onnx.md). X2Paddle 1.6.0 needs onnx.mapping for conversion. Use ONNX 1.17.0 in a separate converter environment and set BAOIAD_PADDLE_CONVERTER_PYTHON to its absolute Python executable path.
 
 ## Unified command surface
 
@@ -250,7 +250,7 @@ research dataset AUROC. Timing alone is `measurement_only`; bind a successful
 parity report and actual hardware identity before claiming verified deployment.
 
 
-## Historical registration modules and structured inputs
+## Custom registration modules and structured inputs
 
 A resolved training config can reference a standalone Python registration file
 in addition to installed packages. Declare each such file explicitly, for example
@@ -273,3 +273,10 @@ explicitly disables TF32 in the native reference and ORT; the native flags are
 restored when the prediction returns. TensorRT FP32 export also clears TF32.
 This arithmetic policy is separate from stored weight dtype and is recorded in
 the bundle. A changed arithmetic policy requires a fresh comparison receipt.
+
+
+## Related guides
+
+- [Check scores, anomaly maps and graph calls](verification.md)
+- [Export a network component](network_components.md)
+- [Results by method and format](../../../results/deployment.csv)

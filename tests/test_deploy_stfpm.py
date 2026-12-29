@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import torch
 from torch import nn
 
-from baoiad.models.detectors.anomalib14_base import ANOMALIB_COMMIT
-from baoiad.models.detectors.anomalib14_trainable import _build_stfpm_core
+from baoiad.models.detectors.adapter_base import ANOMALIB_COMMIT
+from baoiad.models.detectors.adapter_trainable import _build_stfpm_core
 
 
 class _Extractor(nn.Module):
@@ -125,8 +125,8 @@ def test_offline_layout_strictly_restores_teacher_and_student_state():
 
 def test_offline_flags_preserve_existing_positional_constructor_api():
     import inspect
-    from baoiad.models.detectors.anomalib14_trainable import STFPMDetector, CSFlowDetector
-    from baoiad.models.detectors.anomalib14_special import CFMDetector
+    from baoiad.models.detectors.adapter_trainable import STFPMDetector, CSFlowDetector
+    from baoiad.models.detectors.adapter_special import CFMDetector
     for detector, positional in [
         (STFPMDetector, ['backbone','layers','lr','momentum','weight_decay','data_preprocessor','init_cfg']),
         (CSFlowDetector, ['input_size','cross_conv_hidden_channels','n_coupling_blocks','clamp','num_channels','anomaly_map_mode','data_preprocessor','init_cfg']),

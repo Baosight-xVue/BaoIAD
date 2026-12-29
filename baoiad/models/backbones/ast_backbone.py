@@ -79,7 +79,7 @@ class ASTAuthorEfficientNetB5(BaseModule):
         from efficientnet_pytorch import EfficientNet
 
         from baoiad.checkpoint import load_checkpoint
-        from baoiad.datasets.anomalib14_fewshot import file_sha256
+        from baoiad.datasets.fewshot import file_sha256
 
         path = (Path(weights_path).expanduser() if weights_path else
                 Path(torch.hub.get_dir()) / 'checkpoints' / 'efficientnet-b5-b6417697.pth')

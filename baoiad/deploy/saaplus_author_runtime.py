@@ -1,4 +1,4 @@
-"""BaoIAD deployment adapter for the frozen SAA+ whole-category host runtime."""
+"""BaoIAD deployment adapter for the SAA+ whole-category host runtime."""
 
 from hashlib import sha256
 import json
@@ -15,9 +15,6 @@ import torch
 from baoiad.checkpoint import load_checkpoint
 from baoiad.registry import MODELS, TRANSFORMS
 from baoiad.structures import ADDataSample
-
-
-SCOPE_SHA256 = "5e0d50f0c11de2d65e26279b6bed37774b7de3739601679e541008a45ec77908"
 
 
 def digest(path: Path) -> str:
@@ -43,20 +40,20 @@ class SAAPlusAuthorCohortInput:
 
 @MODELS.register_module()
 class SAAPlusAuthorCohortDeployDetector(BaseModel):
-    """Use the released complete category and the exact external CUDA runtime."""
+    """Run one full category in a separate CUDA environment."""
 
     requires_full_test_postprocess = True
 
     def __init__(self, model_path: str, runtime_python: str | None = None,
+                 dataset: str = "mvtec", grounding_sha256: str | None = None,
                  data_preprocessor: dict | None = None):
         super().__init__(data_preprocessor=data_preprocessor)
         self.root = Path(model_path).resolve(strict=True)
-        scope_path = self.root / "evidence/scope.json"
-        if digest(scope_path) != SCOPE_SHA256:
-            raise ValueError("The frozen SAA+ acceptance scope changed.")
-        self.scope = json.loads(scope_path.read_text())
+        if dataset not in ("mvtec", "visa_public"):
+            raise ValueError("Select mvtec or visa_public for SAA+ prompts.")
+        self.dataset = dataset
         self.grounding = self.root / "weights/groundingdino_swint_ogc.pth"
-        self.grounding_digest = self.scope["source"]["assets"]["groundingdino"]["sha256"]
+        self.grounding_digest = grounding_sha256 or digest(self.grounding)
         self.runtime_python = runtime_python
         self._loaded = False
         self._pending = threading.local()
@@ -84,30 +81,21 @@ class SAAPlusAuthorCohortDeployDetector(BaseModel):
 
     def _query(self, samples):
         category = samples[0].cls_name
-        candidates = []
-        for dataset, branch in self.scope["branches"].items():
-            for entry in branch["categories"]:
-                if entry["category"] == category:
-                    candidates.append((dataset, entry))
-        keys = [str(Path(sample.img_path).resolve(strict=True)) for sample in samples]
-        mask_keys = [str(Path(sample.gt_mask_path).resolve(strict=True))
-                     if sample.gt_mask_path else None for sample in samples]
-        labels = [int(sample.gt_label) for sample in samples]
-        for dataset, entry in candidates:
-            if len(samples) != entry["samples"]:
-                continue
-            path = self.root / "cohorts" / f"{dataset}-{category}.json"
-            if digest(path) != entry["evidence"]["manifest"]["sha256"]:
-                raise ValueError(f"The frozen SAA+ class manifest changed: {category}")
-            roster = json.loads(path.read_text())
-            root = Path(roster["data_root"])
-            rows = [dict(row, image=str((root / row["id"]).resolve(strict=True)),
-                         mask=str((root / row["mask"]).resolve(strict=True)) if row["mask"] else None)
-                    for row in roster["rows"]]
-            if keys == [row["image"] for row in rows] and mask_keys == [row["mask"] for row in rows] \
-                    and labels == [row["label"] for row in rows]:
-                return dict(dataset=dataset, category=category, prompts=entry["prompts"], rows=rows)
-        raise ValueError(f"SAA+ requires the complete, exact ordered roster with labels/masks for {category}.")
+        rows = []
+        seen = set()
+        for sample in samples:
+            if sample.cls_name != category:
+                raise ValueError("SAA+ normalizes one category at a time.")
+            image = Path(sample.img_path).resolve(strict=True)
+            if image in seen:
+                raise ValueError(f"Duplicate SAA+ input: {image.name}")
+            seen.add(image)
+            mask = Path(sample.gt_mask_path).resolve(strict=True) if sample.gt_mask_path else None
+            rows.append(dict(id=str(image), image=str(image), image_sha256=digest(image),
+                             mask=str(mask) if mask else None, mask_sha256=digest(mask) if mask else None,
+                             label=int(sample.gt_label)))
+        return dict(dataset=self.dataset, category=category, rows=rows,
+                    grounding_sha256=self.grounding_digest)
 
     def score_all(self):
         samples = getattr(self._pending, "samples", [])
@@ -119,7 +107,7 @@ class SAAPlusAuthorCohortDeployDetector(BaseModel):
     def _predict_category(self, samples, query):
         runtime = os.environ.get("BAOIAD_SAAPLUS_PYTHON") or self.runtime_python
         if not runtime:
-            raise RuntimeError("Set BAOIAD_SAAPLUS_PYTHON to the frozen CPython 3.9.25 interpreter.")
+            raise RuntimeError("Set BAOIAD_SAAPLUS_PYTHON to a compatible CPython 3.9.25 interpreter.")
         # Do not resolve the executable symlink: venv startup depends on its original path.
         runtime = Path(runtime).expanduser().absolute()
         if not runtime.is_file():
@@ -134,7 +122,7 @@ class SAAPlusAuthorCohortDeployDetector(BaseModel):
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1",
                        HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                        TORCH_HOME=str(self.root / "torch"), MPLCONFIGDIR=str(output / "matplotlib-cache"))
-            subprocess.run([str(runtime), "-I", "-B", str(self.root / "worker.py"),
+            subprocess.run([str(runtime), "-I", "-B", str(Path(__file__).with_name("saaplus_author_worker.py")),
                             str(self.root), str(query_path), str(output)],
                            check=True, env=env, cwd=output)
             receipt = json.loads((output / "receipt.json").read_text())
@@ -146,7 +134,6 @@ class SAAPlusAuthorCohortDeployDetector(BaseModel):
                     sample.pred_similarity_map = torch.from_numpy(result["final_similarity"]).unsqueeze(0)
                     sample.pred_score = float(result["final_image_score"])
                     sample.gt_mask = torch.from_numpy(result["final_gt"])
-                # Preserved in standard predict NPZ so the authoritative archive
-                # verifier can check all ten fields without storing each raw image.
+                # Compare intermediate fields without retaining raw images.
                 sample.pred_author_field_digests = json.dumps(fields, sort_keys=True)
             return samples

@@ -256,6 +256,9 @@ class RescaleSegmentor:
 class GLASSDetector(BaseADModel):
     """GLASS detector with a fast legacy path and a strict official path."""
 
+    projection_cls = Projection
+    discriminator_cls = Discriminator
+
     def __init__(
         self,
         backbone='wide_resnet50_2',
@@ -312,9 +315,9 @@ class GLASSDetector(BaseADModel):
 
         self.pre_proj = pre_proj
         if self.pre_proj > 0:
-            self.projection = Projection(target_dim, target_dim, n_layers=pre_proj, layer_type=proj_layer_type)
+            self.projection = self.projection_cls(target_dim, target_dim, n_layers=pre_proj, layer_type=proj_layer_type)
 
-        self.discriminator = Discriminator(in_planes=target_dim, n_layers=dsc_layers, hidden=dsc_hidden)
+        self.discriminator = self.discriminator_cls(in_planes=target_dim, n_layers=dsc_layers, hidden=dsc_hidden)
 
         self.strict = bool(strict)
         self.gas_steps = gas_steps if step is None else int(step)

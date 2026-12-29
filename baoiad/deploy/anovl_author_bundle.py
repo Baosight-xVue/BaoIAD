@@ -35,8 +35,8 @@ def _write(path: Path, value) -> None:
         stream.write("\n")
 
 
-def _scope(path: Path) -> dict:
-    if digest_file(path) != SCOPE_SHA256:
+def _scope(path: Path, expected: str) -> dict:
+    if digest_file(path) != expected:
         raise ValueError("Unexpected AnoVL deployment scope.")
     return _read(path)
 
@@ -95,6 +95,7 @@ def _snapshot_weight(source: Path, target: Path) -> None:
 
 def export_anovl(
     output, *, dataset: str, format: str, device: str, checkpoint, assets: dict, sample=None,
+    scope_sha256: str = SCOPE_SHA256,
 ) -> Path:
     """Package both the author host inputs and each frozen graph independently."""
     import torch
@@ -105,7 +106,7 @@ def export_anovl(
     if dataset not in BRANCH_SETTINGS or format not in FORMATS or set(assets) != ASSET_KEYS:
         raise ValueError("Invalid AnoVL branch, format, or pinned author assets.")
     if (format == "tensorrt" and not device.startswith("cuda:")) or (format != "tensorrt" and device != "cpu"):
-        raise ValueError("Capture AnoVL on CPU except TensorRT, which needs the admitted CUDA device.")
+        raise ValueError("Capture AnoVL on CPU except TensorRT, which needs a CUDA device.")
     destination = Path(output).expanduser().absolute()
     if destination.exists():
         raise FileExistsError(destination)
@@ -113,7 +114,7 @@ def export_anovl(
     source_root = Path(assets["anovl-author-source"]).resolve(strict=True)
     source_manifest = Path(assets["anovl-author-source-manifest"]).resolve(strict=True)
     scope_path = Path(assets["anovl-author-scope"]).resolve(strict=True)
-    scope = _scope(scope_path)
+    scope = _scope(scope_path, scope_sha256)
     branch = scope["branches"][dataset]
     category_order = branch["input_order"]["class_order"]
     if format != "torch":
@@ -149,7 +150,7 @@ def export_anovl(
         files = {p.relative_to(staging).as_posix(): digest_file(p) for p in staging.rglob("*") if p.is_file()}
         native_identity = dict(
             variant=VARIANT, dataset=dataset, checkpoint=WEIGHT_SHA256, revision=AUTHOR_COMMIT,
-            scope=SCOPE_SHA256, class_order=category_order, host_device="cpu",
+            scope=scope_sha256, class_order=category_order, host_device="cpu",
             runtime_sha256=digest_file(Path(__file__).with_name("anovl_author_runtime.py")),
         )
         contract = hashlib.sha256(json.dumps(native_identity, sort_keys=True).encode()).hexdigest()
@@ -177,7 +178,8 @@ def export_anovl(
 class AnoVLAuthorBundle:
     """Expose the same prediction and benchmarking interfaces as BaoIAD bundles."""
 
-    def __init__(self, root, *, device: str = "cpu", trusted: bool = False) -> None:
+    def __init__(self, root, *, device: str = "cpu", trusted: bool = False,
+                 scope_sha256: str = SCOPE_SHA256) -> None:
         import numpy as np
         import torch
         from .backends import load_graph
@@ -192,7 +194,7 @@ class AnoVLAuthorBundle:
             raise ValueError("AnoVL author export does not require a trusted checkpoint override.")
         for relative, checksum in metadata["files"].items():
             checked_file(self.root, relative, checksum)
-        scope = _scope(self.root / "scope.json")
+        scope = _scope(self.root / "scope.json", scope_sha256)
         self.dataset = metadata["dataset"]
         self.class_order = scope["branches"][self.dataset]["input_order"]["class_order"]
         if metadata["class_order"] != self.class_order or metadata["source_checkpoint_sha256"] != WEIGHT_SHA256:

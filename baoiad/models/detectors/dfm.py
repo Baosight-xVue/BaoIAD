@@ -111,9 +111,11 @@ class DFMDetector(MemoryBankADModel):
             self._feat_idx = 0  # TIMMBackbone returns only requested layers
         else:
             from baoiad.models.backbone_utils import build_feature_extractor
-            self._feat_idx = layer_idx - 1  # 0-based index for RawBackbone
             self.backbone = build_feature_extractor(
                 backbone, default_out_indices=(layer_idx,), default_frozen=True)
+            # FeatureExtractor returns only the requested layers, in out_indices order.
+            indices = getattr(self.backbone, 'out_indices', (1, 2, 3, 4))
+            self._feat_idx = tuple(indices).index(layer_idx)
 
         self.pca_model = _PCA(n_components=pca_level)
         self.gaussian_model = _SingleClassGaussian()

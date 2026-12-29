@@ -4,9 +4,10 @@
 
 BaoIAD 1.2.0 provides 37 core methods and 14 optional adapters. The deployment catalog covers all 51 methods. The paper evaluates 49, excluding DFM and VLM-AD. The release includes component export in six formats, the PatchCore ONNX exact mode, custom operator sources and [verification tables](../../../results/README.md).
 
+Optional adapters now register through `baoiad.adapters`. Install `.[adapters]` where needed. Each method has its own configuration directory. Statistical fitting uses `tools/fit.py`. Update saved configuration imports before loading a model. A bundle that records older Python sources may require re-export. Recheck predictions after migration.
+
 ## v1.1.0 development series
 
-The original v1.0.0 tag reports package version 0.1.0. See the [compatibility notes](../../alignment/v1_0_0_compatibility.json) for retained paths and CLI changes.
 
 ### Compatibility and migration
 
@@ -41,7 +42,6 @@ Release of the BaoIAD unified industrial anomaly detection benchmark.
 - **Benchmark runner** (`tools/benchmark.py`) for large-scale evaluation across methods and categories.
 - **Speed benchmark** support for inference latency and throughput measurement.
 - **MMEngine-based architecture** with scoped registries for models, datasets, transforms, metrics, hooks, and visualizers.
-- **Per-method config READMEs** and alignment records in `docs/alignment/`.
 
 ### Included Methods
 

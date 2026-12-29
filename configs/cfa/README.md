@@ -32,30 +32,3 @@ To extract scoring weights from a native CFA training archive, run
 PyTorch 2.6 or later. Set `model.task_checkpoint` to the resulting tensor-only
 file and bind the training category. The extracted state contains the encoder,
 descriptor, and fitted centroid.
-
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9578±0.0006 | 0.9793±0.0001 | 0.9291±0.0003 | 0.5345±0.0061 | 0.0736±0.0184 | 0.0563±0.0197 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9131 | 0.9818 | 0.8864 | 0.3935 | 0.9294 | 0.3400 | 0.8716 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 9.4 | 106.4 | 256 | tensor |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/cfa.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

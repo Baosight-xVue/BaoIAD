@@ -108,8 +108,8 @@ class DINOv2Backbone(BaseModule):
         this_dir = os.path.dirname(os.path.abspath(__file__))
         project_root = os.path.dirname(os.path.dirname(os.path.dirname(this_dir)))
         candidate_roots = [
-            os.path.join(project_root, '.refs', 'local_reference_ref', 'models', 'dinov2'),
-            os.path.join(project_root, '.refs', 'local_reference', 'models', 'dinov2'),
+            os.path.join(project_root, 'third_party', 'local_reference_ref', 'models', 'dinov2'),
+            os.path.join(project_root, 'third_party', 'local_reference', 'models', 'dinov2'),
         ]
         for root in candidate_roots:
             if os.path.isdir(root):

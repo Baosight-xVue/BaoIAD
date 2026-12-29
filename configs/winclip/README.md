@@ -3,7 +3,7 @@
 > WinCLIP: Zero-/Few-Shot Anomaly Classification and Segmentation
 
 - **Paper**: [publication](https://arxiv.org/abs/2303.14814)
-- **Implementation source**: [upstream repository](https://github.com/open-edge-platform/anomalib); revision not pinned in the method-status manifest
+- **Implementation source**: [upstream repository](https://github.com/open-edge-platform/anomalib)
 - **Category**: Vision-Language
 - **Backbone**: OpenCLIP-ViT/L-14
 
@@ -22,29 +22,3 @@ Anomalib input grid and CLIP tensor normalization from revision
 OpenCLIP `laion400m_e31` checkpoint. For offline inference, give the local
 checkpoint path as `model.backbone.pretrained` in `tools/test.py --cfg-options`.
 The verified OpenCLIP runtime is `open_clip_torch==2.24.0`.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.8973±0.0000 | 0.6318±0.0000 | 0.2412±0.0000 | 0.0000±0.0000 | 0.3579±0.0000 | 0.3433±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.7505 | 0.5996 | 0.7846 | 0.0296 | 0.7853 | 0.0102 | 0.2475 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 935.89 | 1.1 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/winclip.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

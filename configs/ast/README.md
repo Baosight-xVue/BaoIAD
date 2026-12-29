@@ -34,29 +34,3 @@ scores from the bicubic 192×192 map.
 |--------|-------------|
 | [`ast_effnet_b5_768_mvtec_strict.py`](ast_effnet_b5_768_mvtec_strict.py) | MVTec AD reference configuration |
 | [`ast_effnet_b5_768_visa.py`](ast_effnet_b5_768_visa.py) | VisA |
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9867±0.0005 | 0.9548±0.0002 | 0.8625±0.0028 | — | — | — |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9258 | 0.9177 | 0.8877 | 0.3284 | 0.9436 | 0.2479 | 0.7256 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 17.84 | 56.1 | 768 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/ast.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

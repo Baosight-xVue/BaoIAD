@@ -15,29 +15,3 @@ DRAEM trains a reconstruction network alongside a discriminative network for ano
 |--------|-------------|
 | [`draem_256_mvtec_strict.py`](draem_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`draem_256_visa.py`](draem_256_visa.py) | VisA |
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9677±0.0061 | 0.9259±0.0081 | 0.8536±0.0089 | 0.4725±0.0287 | 0.3762±0.0114 | 0.0234±0.0038 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9445 | 0.9026 | 0.9045 | 0.3729 | 0.9562 | 0.3060 | 0.6913 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 9.91 | 100.9 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/draem.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

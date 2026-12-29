@@ -11,7 +11,7 @@ custom_hooks = []
 # Stage 2 must consume the Stage 1 text adapter from the same 32-shot
 # reproduction track. Override via --cfg-options when using a different stage1
 # work dir.
-stage1_text_adapter_ckpt = 'runs/alignment/aaclip_shot0_reproduce/stage1/epoch_5.pth'
+stage1_text_adapter_ckpt = 'work_dirs/aaclip/32shot/stage1/epoch_5.pth'
 
 model = dict(
     type='AACLIPDetector',
@@ -19,7 +19,7 @@ model = dict(
     pretrained='openai',
     image_size=img_size,
     training_stage='image',
-    reference_root='.refs/AA-CLIP',
+    reference_root='{{$AACLIP_ROOT:third_party/AA-CLIP}}',
     text_adapter_ckpt=stage1_text_adapter_ckpt,
     text_norm_weight=0.1,
     text_adapt_weight=0.1,
@@ -41,7 +41,7 @@ train_dataloader = dict(
     dataset=dict(
         type='AACLIPJsonDataset',
         data_root='data/visa',
-        metadata_path='runs/alignment/aaclip_shot0_reproduce/metadata/visa_32shot_seed111.jsonl',
+        metadata_path='data/visa/metadata/visa_32shot_seed111.jsonl',
         dataset_name='VisA',
         img_size=img_size,
         multi_class=True,
@@ -58,7 +58,7 @@ val_dataloader = dict(
     dataset=dict(
         type='AACLIPJsonDataset',
         data_root='data/mvtec_ad',
-        metadata_path='.refs/AA-CLIP/dataset/metadata/MVTec/full-shot.jsonl',
+        metadata_path='{{$AACLIP_ROOT:third_party/AA-CLIP}}/dataset/metadata/MVTec/full-shot.jsonl',
         dataset_name='MVTec',
         img_size=img_size,
         multi_class=True,

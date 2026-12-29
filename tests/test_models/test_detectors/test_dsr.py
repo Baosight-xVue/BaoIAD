@@ -284,6 +284,7 @@ def test_auto_pretrained_loading_does_not_swallow_checkpoint_errors(monkeypatch)
         return 'unused.pckl'
 
     detector = object.__new__(DSRDetector)
+    nn.Module.__init__(detector)
     monkeypatch.setattr(detector, '_load_vqvae_checkpoint', fail_load)
     monkeypatch.setattr(
         'baoiad.models.detectors.dsr._download_vqvae_weights',

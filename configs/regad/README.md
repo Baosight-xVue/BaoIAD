@@ -15,29 +15,3 @@ RegAD performs few-shot anomaly detection by learning spatial registration betwe
 |--------|-------------|
 | [`regad_wrn50_256_mvtec_strict.py`](regad_wrn50_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`regad_wrn50_256_visa.py`](regad_wrn50_256_visa.py) | VisA |
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.8711±0.0128 | 0.9512±0.0070 | — | — | — | — |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.7665 | 0.9641 | — | — | — | — | — | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 4.2 | 238.2 | 224 | tensor |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/regad.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

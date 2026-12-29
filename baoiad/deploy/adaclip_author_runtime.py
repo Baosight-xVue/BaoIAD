@@ -158,15 +158,17 @@ def _rng_equal(a, b) -> bool:
 class AdaCLIPAuthorDeployDetector(BaseModel):
     """Swap only tensor extraction. Keep the original HSF and Gaussian host scoring."""
 
-    def __init__(self, reference_source: str, historical_rng: str, dataset: str,
+    def __init__(self, reference_source: str, historical_rng: str | None = None, dataset: str = "mvtec",
                  data_preprocessor: dict | None = None) -> None:
         super().__init__(data_preprocessor=data_preprocessor)
         self.category_order = CLASSES[dataset]
         self.dataset = dataset
-        snapshots = json.loads(Path(historical_rng).read_bytes())
-        if snapshots["dataset"] != dataset or tuple(snapshots["cases"]) != self.category_order:
-            raise ValueError("AdaCLIP replay snapshots do not match the frozen branch.")
-        self.snapshots = snapshots["cases"]
+        self.snapshots = {}
+        if historical_rng is not None:
+            snapshots = json.loads(Path(historical_rng).read_bytes())
+            if snapshots["dataset"] != dataset or tuple(snapshots["cases"]) != self.category_order:
+                raise ValueError("AdaCLIP RNG states do not match the selected dataset.")
+            self.snapshots = snapshots["cases"]
         with author_source(Path(reference_source)) as (clip, author):
             model_cfg = clip.get_model_config("ViT-L-14-336")
             model_cfg["vision_cfg"]["image_size"] = SIZE
@@ -184,8 +186,8 @@ class AdaCLIPAuthorDeployDetector(BaseModel):
             self.set_replay(category)
 
     def set_replay(self, category: str) -> None:
-        if category not in self.category_order:
-            raise ValueError("AdaCLIP replay category does not belong to the released branch.")
+        if category not in self.snapshots:
+            raise ValueError("Provide an RNG state for the requested AdaCLIP category.")
         self._replay = category
         self._random = _rng_state(self.snapshots[category]["before"])
         self._seen = 0

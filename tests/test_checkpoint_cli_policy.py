@@ -28,7 +28,6 @@ ENTRY_POINTS = [
     ROOT / 'tools' / 'train_ast.py',
     ROOT / 'tools' / 'train_regad_strict.py',
     ROOT / 'tools' / 'train_vitad_exact_order.py',
-    ROOT / 'baoiad' / 'utils' / 'alignment_probe.py',
 ]
 
 
@@ -84,7 +83,6 @@ def test_importing_entry_points_preserves_torch_load_identity():
         ROOT / 'tools' / 'test.py',
         ROOT / 'tools' / 'train_regad_strict.py',
         ROOT / 'tools' / 'train_vitad_exact_order.py',
-        ROOT / 'baoiad' / 'utils' / 'alignment_probe.py',
     ]
     for path in import_only:
         _load_module(path)

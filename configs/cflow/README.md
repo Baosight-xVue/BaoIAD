@@ -23,8 +23,7 @@ image batch. A fresh worker iterator starts each sub-epoch. The strict
 evaluator treats every nonzero mask pixel as anomalous and saves the decoder
 checkpoint selected by pixel AUROC. It computes AUPRO using the release's
 1,000 descending thresholds, filled eight-connected components and the retained
-FPR range up to 0.30. The historical tables use their archived pipeline and
-training configuration.
+FPR range up to 0.30.
 
 | Config | Description |
 |--------|-------------|
@@ -43,30 +42,3 @@ The archive must contain the WRN-50-2 encoder and three ordered eight-block
 FrEIA decoders. The converter checks the state layout for each scale and
 copies the stored permutations. Pass the resulting checkpoint to
 `tools/test.py` with the training category.
-
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9705±0.0010 | 0.9828±0.0001 | 0.9337±0.0002 | 0.4952±0.0269 | 0.0000±0.0000 | 0.0000±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9136 | 0.9829 | 0.8676 | 0.3853 | 0.8967 | 0.3290 | 0.8720 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 25.66 | 39.0 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/cflow.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

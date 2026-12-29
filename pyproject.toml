@@ -8,7 +8,7 @@ version = "1.2.0"
 description = "BaoIAD: Unified Industrial Anomaly Detection Benchmark (OpenMMLab style)"
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE.anomalib14"]
+license-files = ["LICENSE", "NOTICE"]
 authors = [
     {name = "Chenjie Xu"},
     {name = "Bing Hu"},
@@ -50,8 +50,8 @@ export-openvino = ["onnx>=1.16", "onnxscript>=0.3", "openvino>=2024.0"]
 export-tensorrt = ["onnx>=1.16", "onnxscript>=0.3", "tensorrt-cu12>=10"]
 export-coreml = ["coremltools>=8"]
 export-coreai = ["coreai-torch==0.4.4; python_version >= '3.11'"]
-anomalib14 = ["anomalib @ git+https://github.com/open-edge-platform/anomalib.git@0cc8e6331a2a667fdb286b981d335393dc846383", "timm==1.0.22"]
-anomalib14-local-vlm = ["transformers>=4.45,<5", "accelerate", "sentencepiece"]
+adapters = ["anomalib @ git+https://github.com/open-edge-platform/anomalib.git@0cc8e6331a2a667fdb286b981d335393dc846383", "timm==1.0.22"]
+local-vlm = ["transformers>=4.45,<5", "accelerate", "sentencepiece"]
 dev = [
     "pytest",
     "scikit-image",
@@ -94,5 +94,4 @@ markers = [
 
 [tool.setuptools.package-data]
 "baoiad.deploy" = ["AuthorConvB1.cpp"]
-"baoiad.deploy.projection" = ["*.cc", "*.cpp", "*.hpp", "*.cu", "*.mm"]
 "baoiad.deploy.network_blocks" = ["*.cc", "*.cpp", "*.h", "*.cu", "*.mm"]

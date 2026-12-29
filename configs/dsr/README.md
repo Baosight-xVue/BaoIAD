@@ -33,30 +33,3 @@ python tools/test.py configs/dsr/dsr_author_release_mvtec.py bottle-release.pth 
 Use matching category weights and `test_dataloader.dataset.cls_names` when
 evaluating a different category. On CUDA this config uses deterministic cuDNN
 with convolution TF32 enabled and requires matmul TF32 to be disabled.
-
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9186±0.0120 | 0.8261±0.0073 | 0.7322±0.0149 | 0.1939±0.0125 | 0.3910±0.0234 | 0.1073±0.0030 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9256 | 0.7696 | 0.8873 | 0.3209 | 0.9451 | 0.2433 | 0.5706 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 13.3 | 75.2 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/dsr.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

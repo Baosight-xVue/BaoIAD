@@ -126,7 +126,7 @@ myst_enable_extensions = [
 myst_heading_anchors = 3
 
 # BaoIAD docs intentionally link to many repo-root sources (configs/, tools/,
-# baoiad/, docs/alignment/) that are not Sphinx source documents. Treat MyST
+# baoiad/) that are not Sphinx source documents. Treat MyST
 # markdown links as links instead of unresolved cross-reference targets. RST
 # toctrees still own documentation reachability.
 myst_all_links_external = True

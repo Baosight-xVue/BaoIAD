@@ -17,7 +17,7 @@ from torch.nn import functional as F
 from torchvision import transforms
 
 from baoiad.checkpoint import load_checkpoint
-from baoiad.datasets.anomalib14_fewshot import file_sha256
+from baoiad.datasets.fewshot import file_sha256
 from baoiad.datasets.mvtec_ad import MVTecADDataset
 from baoiad.datasets.transforms.formatting import PackADInputs
 from baoiad.models.predict_utils import build_predict_results

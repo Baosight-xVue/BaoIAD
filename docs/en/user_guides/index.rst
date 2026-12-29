@@ -10,6 +10,9 @@ User Guides
    visualization.md
    benchmark.md
    deployment.md
+   verification.md
+   network_components.md
+   patchcore_onnx.md
    speed_benchmark.md
    evaluate_results.md
    config.md

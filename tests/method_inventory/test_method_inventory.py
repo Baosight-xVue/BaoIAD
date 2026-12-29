@@ -23,29 +23,8 @@ def test_inventory_matches_37_method_contract():
     assert inventory.validate_inventory(ROOT) == []
 
 
-def test_default_residual_scan_is_clean_for_repo_docs():
-    inventory = _load_inventory_module()
-    assert inventory.residual_hits(ROOT) == []
-
-
-def test_residual_scan_flags_public_bundle_references(tmp_path):
-    inventory = _load_inventory_module()
-    sample = tmp_path / 'sample.md'
-    sample.write_text('docs/evidence and paper-facing Track Status closed caveat ../baoiad-paper\n', encoding='utf-8')
-
-    hits = inventory.residual_hits(tmp_path, ('sample.md',))
-
-    labels = {hit.label for hit in hits}
-    assert 'docs/evidence' in labels
-    assert 'paper-facing' in labels
-    assert '../baoiad-paper' in labels
-
-
-def test_cli_default_path_passes(capsys):
-    inventory = _load_inventory_module()
-
-    assert inventory.main([]) == 0
-
-    captured = capsys.readouterr()
-    assert 'PASS method inventory validation' in captured.out
-    assert 'method entries: 37' in captured.out
+def test_missing_config_is_reported(tmp_path, monkeypatch):
+    validator = _load_inventory_module()
+    catalog = validator.load_inventory()
+    monkeypatch.setattr(validator, "load_inventory", lambda root: catalog)
+    assert any("missing config" in err for err in validator.validate_inventory(tmp_path))

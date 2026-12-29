@@ -23,7 +23,7 @@ def _make_data_samples(batch_size, H=256, W=256):
 
 class TestUniADDetector(TestCase):
     def setUp(self):
-        self.cfg = dict(type='UniADDetector', backbone='wide_resnet50_2', hidden_dim=256, nhead=8, num_encoder_layers=1, num_decoder_layers=1, dim_feedforward=512, dropout=0.1, feature_jitter_scale=10.0, neighbor_size=(3, 3))
+        self.cfg = dict(type='UniADDetector', backbone=dict(type='RawBackbone', backbone_name='wide_resnet50_2', pretrained=False), hidden_dim=256, nhead=8, num_encoder_layers=1, num_decoder_layers=1, dim_feedforward=512, dropout=0.1, feature_jitter_scale=10.0, neighbor_size=(3, 3))
 
     def test_forward_tensor(self):
         model = MODELS.build(self.cfg)

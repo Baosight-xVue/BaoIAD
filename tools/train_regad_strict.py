@@ -138,7 +138,7 @@ def main():
 
     import baoiad  # noqa: F401
     from baoiad.registry import MODELS
-    from baoiad.utils.alignment_probe import (
+    from baoiad.utils.training import (
         move_data_samples_to_device,
         move_inputs_to_device,
         set_global_seed,

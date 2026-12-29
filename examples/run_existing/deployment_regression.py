@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay a real BaoIAD output and demonstrate the deployment parity gate."""
+"""Compare identical predictions, then change one value and inspect the result."""
 
 from __future__ import annotations
 
@@ -27,14 +27,14 @@ def load_fixture(path: Path) -> tuple[dict, list[dict]]:
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(
         description=(
-            "Use BaoIAD's production compare_predictions API on a minified replay "
+            "Use compare_predictions on a small "
             "fixture, then perturb one field to prove the gate fails closed."
         )
     )
     result.add_argument(
         "--fixture",
         type=Path,
-        default=Path(__file__).with_name("fixtures") / "draem_cpu_replay.json",
+        help="Optional JSON file with reference predictions.",
     )
     result.add_argument("--field", default="pred_score")
     result.add_argument("--delta", type=float, default=0.1)
@@ -45,12 +45,17 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace) -> dict:
-    provenance, reference = load_fixture(args.fixture.resolve(strict=True))
+    if args.fixture:
+        provenance, reference = load_fixture(args.fixture.resolve(strict=True))
+    else:
+        provenance = {"source": "synthetic"}
+        reference = [dict(input_id="sample", pred_score=np.array(0.25),
+                          pred_anomaly_map=np.array([[0.1, 0.25], [0.0, 0.2]]))]
     positive = compare_predictions(
         reference, deepcopy(reference), atol=args.atol, rtol=args.rtol
     )
     if not positive["all_within_tolerance"]:
-        raise RuntimeError("unchanged replay fixture did not pass the parity gate")
+        raise RuntimeError("unchanged example did not pass the parity gate")
 
     candidate = deepcopy(reference)
     if args.field not in candidate[0]:
@@ -66,7 +71,7 @@ def run(args: argparse.Namespace) -> dict:
 
     result = {
         "status": "passed",
-        "mode": "offline_replay_of_real_baoiad_output",
+        "mode": "field_comparison",
         "provenance": provenance,
         "positive": positive,
         "intentional_negative": {

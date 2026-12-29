@@ -3,7 +3,7 @@
 > PyramidFlow: High-Resolution Defect Contrastive Localization using Pyramid Normalizing Flow
 
 - **Paper**: [publication](https://arxiv.org/abs/2303.02595)
-- **Implementation source**: [upstream repository](https://github.com/gasharper/PyramidFlow); revision not pinned in the method-status manifest
+- **Implementation source**: [upstream repository](https://github.com/gasharper/PyramidFlow)
 - **Category**: Normalizing Flow
 - **Encoder**: ResNet-18 stem or a semi-invertible 1×1 convolution (FNF)
 
@@ -29,31 +29,3 @@ The result tables below describe the earlier BaoIAD runs.
 | [`pyramidflow_fnf_256_mvtec_strict.py`](pyramidflow_fnf_256_mvtec_strict.py) | MVTec AD reference configuration (FNF backbone) |
 | [`pyramidflow_resnet18_1024_mvtec_strict.py`](pyramidflow_resnet18_1024_mvtec_strict.py) | MVTec AD reference configuration |
 | [`pyramidflow_resnet18_1024_visa.py`](pyramidflow_resnet18_1024_visa.py) | VisA |
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.8581±0.0389 | 0.9429±0.0183 | 0.8061±0.0466 | 0.3104±0.0049 | 0.5889±0.1061 | 0.0732±0.0374 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9034 | 0.9643 | 0.8638 | 0.3107 | 0.9108 | 0.2304 | 0.8499 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| Unavailable | Unavailable | Unavailable | Unavailable |
-
-No speed benchmark is available for PyramidFlow, so no latency or FPS value is reported.
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/pyramidflow.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

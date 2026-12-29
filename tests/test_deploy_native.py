@@ -524,7 +524,7 @@ def test_real_resolved_configs_prefer_method_specific_dataset_pipeline():
 
     for name in ("mhpatchcore.py", "fre_pca.py"):
         cfg = mmengine_config.Config.fromfile(
-            root / "configs" / "anomalib14" / name,
+            root / "configs" / name.split(".")[0].split("_")[0] / name,
             import_custom_modules=False,
         )
 

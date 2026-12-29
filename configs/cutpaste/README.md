@@ -21,29 +21,3 @@ the image-level scorer from Runinho revision `10d8bf71df76d3a97f0106efee1d76f81d
 Pass a matching BaoIAD ResNet-18 checkpoint to `tools/test.py`. Set the same
 category and dataset root for the train and test loaders. The normal training
 images supply the Gaussian fit, and the output is an image anomaly score.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.8658±0.0252 | 0.6391±0.0088 | 0.2230±0.0119 | 0.0000±0.0000 | 0.1805±0.0037 | 0.5653±0.0052 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.8061 | 0.7365 | 0.8048 | 0.0915 | 0.8480 | 0.0461 | 0.2457 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 2.13 | 469.9 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/cutpaste.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

@@ -17,7 +17,7 @@ MuSc performs zero-shot anomaly detection by mutual scoring of pseudo-pairs betw
 | [`musc_vitl14_336_518_mvtec_strict.py`](musc_vitl14_336_518_mvtec_strict.py) | MVTec AD reference configuration |
 | [`musc_vitl14_336_518_visa.py`](musc_vitl14_336_518_visa.py) | VisA |
 
-The author configuration uses the pinned MuSc checkout under `.refs/MuSc`
+The author configuration uses the pinned MuSc checkout under `third_party/MuSc`
 and its OpenCLIP dependencies. Set `model.backbone.ref_cache_dir` to the
 directory holding the published OpenAI CLIP checkpoint for an offline run.
 Supply one category in `test_dataloader.dataset.cls_names`. Use the complete,
@@ -26,29 +26,3 @@ MuSc scores the unlabeled images against one another, so changing the pool
 changes the result. The author evaluator reports AUROC, maximum F1 and AP
 for both images and pixels. It computes PRO with the author's 200-step
 threshold sweep and rescales the retained FPR range below 0.30.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9780±0.0000 | 0.9711±0.0000 | 0.9402±0.0000 | 0.5661±0.0000 | 0.3466±0.0000 | 0.3250±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9103 | 0.9888 | 0.8744 | 0.4593 | 0.9187 | 0.4166 | 0.9295 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 93.19 | 10.7 | 518 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/musc.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

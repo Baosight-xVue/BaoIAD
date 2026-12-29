@@ -858,7 +858,7 @@ def _restore_cuda_policy(metadata, options):
     # names for the same pair of settings. Never infer a policy from a
     # model name or the single aggregate 'fp32_tf32_enabled' flag.
     names = {
-        'AnomalyDINOAuthorSealedDetector': ('cudnn_tf32', 'cuda_matmul_tf32'),
+        'AnomalyDINOAuthorDetector': ('cudnn_tf32', 'cuda_matmul_tf32'),
         'AnomalyCLIPAuthorDeployDetector': ('cudnn_tf32_enabled', 'cuda_matmul_tf32_enabled'),
     }.get(metadata.get('detector_type'))
     if names is None or not any(key in policy for key in names):

@@ -411,7 +411,7 @@ class AACLIPDetector(VisionLanguageADModel):
         pretrained: str = 'openai',
         image_size: int = 518,
         training_stage: str = 'inference',
-        reference_root: str = '.refs/AA-CLIP',
+        reference_root: str = 'third_party/AA-CLIP',
         text_adapter_ckpt: Optional[str] = None,
         image_adapter_ckpt: Optional[str] = None,
         model_name: Optional[str] = None,

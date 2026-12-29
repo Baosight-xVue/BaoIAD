@@ -20,8 +20,8 @@ def _local_clip_roots():
     this_dir = os.path.dirname(os.path.abspath(__file__))
     project_root = os.path.dirname(os.path.dirname(os.path.dirname(this_dir)))
     return [
-        os.path.join(project_root, '.refs', 'local reference_ref', 'models'),
-        os.path.join(project_root, '.refs', 'local reference', 'models'),
+        os.path.join(project_root, 'third_party', 'local reference_ref', 'models'),
+        os.path.join(project_root, 'third_party', 'local reference', 'models'),
     ]
 
 

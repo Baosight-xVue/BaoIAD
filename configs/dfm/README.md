@@ -30,29 +30,3 @@ Anomalib revision. Run `tools/train.py` to fit one category's normal training
 images, then pass the saved checkpoint to `tools/test.py`. Set the same category
 in `train_dataloader.dataset.cls_names` and `test_dataloader.dataset.cls_names`
 for their respective commands. This path produces image scores only.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9362±0.0000 | 0.9387±0.0000 | 0.6825±0.0000 | 0.3044±0.0000 | 0.0000±0.0000 | 0.0156±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.8917 | 0.9215 | 0.8659 | 0.2387 | 0.8985 | 0.1964 | 0.6092 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 6.47 | 154.5 | 256 | tensor |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/dfm.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

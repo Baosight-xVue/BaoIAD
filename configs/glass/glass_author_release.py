@@ -1,7 +1,7 @@
-"""Inference bundle for the accepted GLASS-j author release adapter."""
+"""Inference bundle for GLASS-j."""
 
 default_scope = 'baoiad'
-custom_imports = dict(imports=['glass_author_reference'], allow_failed_imports=False)
+custom_imports = dict(imports=['baoiad.deploy.glass_author'], allow_failed_imports=False)
 
 model = dict(
     type='GLASSAuthorReferenceDetector',

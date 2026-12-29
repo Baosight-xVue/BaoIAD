@@ -39,29 +39,3 @@ budget to both the training loop and cosine schedule. An explicit
 `train_cfg.max_epochs` override shortens the run while preserving the
 reference schedule, which can be changed separately with
 `param_scheduler.0.T_max`.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.8490±0.0149 | 0.9311±0.0047 | 0.7956±0.0101 | 0.2769±0.0273 | 0.6549±0.0132 | 0.0501±0.0104 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.6349 | 0.8196 | 0.7595 | 0.1179 | 0.7158 | 0.0847 | 0.4687 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 3.54 | 282.7 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/nsa.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

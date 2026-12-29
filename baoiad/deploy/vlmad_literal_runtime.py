@@ -11,7 +11,7 @@ from PIL import Image
 import torch
 
 from baoiad.deploy.bundle import file_sha256
-from baoiad.models.detectors.anomalib14_special import DEFAULT_VLM_PROMPT
+from baoiad.models.detectors.adapter_special import DEFAULT_VLM_PROMPT
 from baoiad.registry import MODELS, TRANSFORMS
 
 

@@ -22,7 +22,7 @@ reproducible, and honest about their validation boundary.
    config, registry, test, and documentation conventions.
 4. Add or update tests for changed behavior. Network, slow, optional, and GPU
    tests must remain separate from the required offline CPU gate.
-5. Update provenance, licensing notes, and method-status records when copying,
+5. Update source references and licensing notes when copying,
    adapting, or depending on third-party work.
 6. Open a pull request using the repository template and report exactly what
    was and was not validated.

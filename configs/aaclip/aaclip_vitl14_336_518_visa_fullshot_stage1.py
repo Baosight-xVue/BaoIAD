@@ -14,7 +14,7 @@ model = dict(
     pretrained='openai',
     image_size=img_size,
     training_stage='text',
-    reference_root='.refs/AA-CLIP',
+    reference_root='{{$AACLIP_ROOT:third_party/AA-CLIP}}',
     text_norm_weight=0.1,
     text_adapt_weight=0.1,
     image_adapt_weight=0.1,
@@ -35,7 +35,7 @@ train_dataloader = dict(
     dataset=dict(
         type='AACLIPJsonDataset',
         data_root='data/visa',
-        metadata_path='.refs/AA-CLIP/dataset/metadata/VisA/full-shot.jsonl',
+        metadata_path='{{$AACLIP_ROOT:third_party/AA-CLIP}}/dataset/metadata/VisA/full-shot.jsonl',
         dataset_name='VisA',
         img_size=img_size,
         multi_class=True,
@@ -52,7 +52,7 @@ val_dataloader = dict(
     dataset=dict(
         type='AACLIPJsonDataset',
         data_root='data/visa',
-        metadata_path='.refs/AA-CLIP/dataset/metadata/VisA/full-shot.jsonl',
+        metadata_path='{{$AACLIP_ROOT:third_party/AA-CLIP}}/dataset/metadata/VisA/full-shot.jsonl',
         dataset_name='VisA',
         img_size=img_size,
         multi_class=True,
@@ -82,3 +82,5 @@ default_hooks = dict(
 train_cfg = dict(by_epoch=True, max_epochs=5, val_interval=5)
 val_cfg = dict()
 test_cfg = dict(type='ADTestLoop')
+
+work_dir = 'work_dirs/aaclip/fullshot/stage1'

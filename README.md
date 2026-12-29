@@ -6,7 +6,7 @@ BaoIAD extends MMEngine to accommodate each method’s training schedule, statis
 
 ## Methods and results
 
-BaoIAD 1.2.0 provides 37 core methods and 14 optional adapters. The deployment catalog covers all 51 methods. The paper evaluates 49, excluding DFM and VLM-AD. The `--methods all` option in `tools/benchmark.py` selects the [core inventory](docs/en/model_zoo.md). See the [adapter guide](docs/anomalib14.md) for the other methods.
+BaoIAD 1.2.0 provides 37 core methods and 14 optional adapters. The deployment catalog covers all 51 methods. The paper evaluates 49, excluding DFM and VLM-AD. The `--methods all` option in `tools/benchmark.py` selects the [core method list](docs/en/model_zoo.md). See the [adapter guide](docs/adapters.md) for the other methods.
 
 - [Reproduction results](results/reproduction.csv) list the settings, comparable metrics and outputs checked for each method. The table distinguishes unverified fields from measured results.
 - [Deployment results](results/deployment.csv) cover six formats on every test image in one selected category per method. All 294 combinations meet the specified tolerances. In 225, the checked outputs match bit for bit. See the [field guide](results/README.md) for the exported components, host processing and reuse of outputs.
@@ -24,8 +24,8 @@ On Linux, install CPU wheels for `torch` and `torchvision` from `https://downloa
 ## Export and verify predictions
 
 - [Component export and host inference](docs/en/user_guides/deployment.md) describes the six formats, required runtimes and the `baoiad` commands.
-- [PatchCore ONNX](PATCHCORE_ONNX.md) supports standard export by default. For the Amazon WR50 encoder, `--onnx-mode exact` uses the supplied AuthorConvB1 operator on Linux x86-64 CPU. Retrieval and scoring stay on the host.
-- [Per-image checks](DEPLOYMENT_CHECKS.md) compare scores, maps and executed components. [Network components](NETWORK_COMPONENTS.md) describes graph partitioning and custom operators.
+- [PatchCore ONNX](docs/en/user_guides/patchcore_onnx.md) supports standard export by default. For the Amazon WR50 encoder, `--onnx-mode exact` uses the supplied AuthorConvB1 operator on Linux x86-64 CPU. Retrieval and scoring stay on the host.
+- [Per-image checks](docs/en/user_guides/verification.md) compare scores, maps and executed components. [Network components](docs/en/user_guides/network_components.md) describes graph partitioning and custom operators.
 
 For PaddlePaddle conversion with X2Paddle 1.6.0, use ONNX 1.17.0 in a separate environment and set `BAOIAD_PADDLE_CONVERTER_PYTHON` to its Python executable.
 
@@ -76,8 +76,6 @@ The [example detector](examples/custom_method/reference_color.py) computes a dis
 | Task | Command |
 |---|---|
 | Register a custom detector | `bash examples/custom_method/run_demo.sh` |
-| Check saved UniAD predictions | `python examples/uniad/verify_uniad_receipts.py` |
 | Detect a deliberate score change | `python examples/run_existing/deployment_regression.py` |
-| Locate differences in an AA-CLIP map | `python examples/aa_clip/compare.py` |
 
-Only load trusted configurations, modules and bundles. `--trusted-checkpoint` controls checkpoint deserialization only. See the [license](LICENSE) and [third-party notice](NOTICE.anomalib14).
+Only load trusted configurations, modules and bundles. `--trusted-checkpoint` controls checkpoint deserialization only. See the [license](LICENSE) and [third-party notice](NOTICE).

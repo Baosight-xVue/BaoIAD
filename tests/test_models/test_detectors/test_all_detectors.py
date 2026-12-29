@@ -57,11 +57,12 @@ DETECTOR_CFGS = [
         proj_dim=128, num_classes=3,
     ), False, None),
     ('DifferNetDetector', dict(
-        type='DifferNetDetector', backbone='resnet18',
+        type='DifferNetDetector', backbone='alexnet', pretrained=False,
+        n_train_transforms=1, n_transforms=1, scales=((96, 96), (80, 80), (64, 64)),
         n_coupling_blocks=4,
     ), False, 'FrEIA not installed' if not _has_freia else None),
     ('FastFlowDetector', dict(
-        type='FastFlowDetector', backbone='resnet18',
+        type='FastFlowDetector', backbone='resnet18', input_size=(64, 64),
         flow_steps=4, hidden_ratio=1.0, conv3x3_only=True,
     ), False, 'FrEIA not installed' if not _has_freia else None),
     ('GanomalyDetector', dict(
@@ -120,6 +121,9 @@ def _make_samples(n, H=64, W=64):
         s.gt_mask = torch.zeros(H, W)
         if i % 2 == 1:
             s.gt_mask[H // 4:3 * H // 4, W // 4:3 * W // 4] = 1.0
+        s.img_origin = torch.rand(3, H, W)
+        s.anomaly_mask = s.gt_mask.clone()
+        s.augmented_img = s.img_origin + s.gt_mask.unsqueeze(0) * 0.2
         s.cls_name = 'bottle'
         s.img_path = f'/fake/{i}.png'
         s.defect_type = 'good' if i % 2 == 0 else 'broken'
@@ -135,6 +139,10 @@ def _get_input_size(cfg_entry):
 def _build_model(cfg_entry):
     name, cfg, needs_mb, xfail = cfg_entry
     model = MODELS.build(cfg)
+    if name == 'EfficientADDetector':
+        # Exercise the penalty branch with an offline batch instead of downloading ImageNette.
+        model._imagenet_loader = [(torch.rand(1, 3, 256, 256),)]
+        model._imagenet_iter = iter(model._imagenet_loader)
     if name == 'RegADDetector':
         def _extract_features(_self, x):
             batch_size = x.shape[0]

@@ -111,10 +111,11 @@ class SuperADDAuthorDeployDetector(BaseModel):
     """Share the frozen author encoder while isolating eight original task states."""
 
     def __init__(self, source_root: str, dinov3_root: str, scope: str,
-                 banks: dict, settings: dict, data_preprocessor: dict | None = None) -> None:
+                 banks: dict, settings: dict, data_preprocessor: dict | None = None,
+                 scope_sha256: str = SCOPE_SHA256) -> None:
         super().__init__(data_preprocessor=data_preprocessor)
         issue = Path(scope)
-        if file_sha256(issue) != SCOPE_SHA256:
+        if file_sha256(issue) != scope_sha256:
             raise ValueError("SuperADD release deployment scope changed.")
         frozen = json.loads(issue.read_bytes())
         if set(banks) != set(settings) or set(banks) != set(CATEGORIES):

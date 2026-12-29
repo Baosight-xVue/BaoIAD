@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import torch
 from torch import nn
 
-from baoiad.models.detectors.anomalib14_base import ANOMALIB_COMMIT
-from baoiad.models.detectors.anomalib14_special import _build_cfm_core
+from baoiad.models.detectors.adapter_base import ANOMALIB_COMMIT
+from baoiad.models.detectors.adapter_special import _build_cfm_core
 
 
 class _RGBBackbone(nn.Module):

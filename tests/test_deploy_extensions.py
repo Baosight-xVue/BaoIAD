@@ -6,7 +6,6 @@ import pytest
 
 from baoiad.deploy import backends
 from baoiad.deploy.extension import checked_loader
-from baoiad.deploy.projection.build import command
 
 
 pytestmark = pytest.mark.offline
@@ -67,16 +66,6 @@ def test_ov_policy_does_not_import_dynamic_types(tmp_path):
     policy["operator_types"] = {"SampleOp": "package.operator"}
     with pytest.raises(ValueError, match="trusted host"):
         checked_loader(tmp_path, metadata, "cpu", policy)
-
-
-def test_compiler_commands_pin_cpu_and_cuda_options(tmp_path):
-    (tmp_path / "onnxruntime_c_api.h").touch()
-    cpu = command("onnx", tmp_path / "name with spaces.so", include=tmp_path)
-    assert "-ffp-contract=off" in cpu and cpu[-1] == str(tmp_path / "name with spaces.so")
-    trt = command("tensorrt", tmp_path / "trt.so", arch="sm_80")
-    assert "-arch=sm_80" in trt and "--fmad=false" in trt
-    with pytest.raises(ValueError, match="SM"):
-        command("tensorrt", tmp_path / "trt.so", arch="not-an-arch")
 
 
 def test_openvino_profile_declares_actual_operator_names(tmp_path, monkeypatch):

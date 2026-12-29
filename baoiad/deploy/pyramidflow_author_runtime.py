@@ -21,7 +21,7 @@ def _resize_author_mask(resize, image):
 
 @TRANSFORMS.register_module()
 class PyramidFlowAuthorDeployInput(PyramidFlowAuthorInput):
-    """Reuse the frozen MVTec PIL mask correction from whole-class acceptance."""
+    """Reuse the MVTec PIL mask correction for the complete category."""
 
     def __init__(self, image_size: int) -> None:
         super().__init__(image_size=image_size, train=False)

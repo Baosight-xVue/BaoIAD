@@ -22,22 +22,11 @@ The method inventory lives in [`baoiad/method_inventory.py`](../../../baoiad/met
 
 BaoIAD provides per-dataset configuration entry points. The `_strict` suffix (for example, `patchcore_wrn50_256_mvtec_strict.py`) identifies a reference-oriented configuration; it is a naming convention, not proof that every upstream hyperparameter, runtime path, or published result is reproduced. Unified configs standardize selected repository settings, but do not by themselves establish cross-method comparability.
 
-Use reference-oriented configs when investigating method-specific settings, and inspect the corresponding provenance record and limitations before interpreting results. Use unified configs only when the standardized choices are suitable for the comparison you intend to make.
+Use reference-oriented configs when investigating method-specific settings, and check the source configuration and verified fields in [the results table](../../../results/reproduction.csv) before interpreting results. Check preprocessing and scoring before comparing methods.
 
 ## How many methods are included?
 
-Use `baoiad capabilities` to list all 51 entries. The [core benchmark](../../../baoiad/method_inventory.py) includes 37 methods. See the [optional adapters](../../anomalib14.md) for 14 more. The [paper results](../../../results/README.md) distinguish evaluation from same-state verification.
-
-## What is alignment evidence?
-
-Each core method has a provenance and reproducibility record in [`docs/alignment/`](../../alignment/) that documents the public source, implementation differences, runtime state, and known limitations.
-
-- **Public source**: the paper and implementation source recorded by the release inventory
-- **Implementation differences**: the repository adapters or deviations known at release time
-- **Runtime state**: optional dependencies, external artifacts, or network behavior
-- **Limitations**: the method-specific boundary for historical or partial validation
-
-See [`docs/alignment/README.md`](../../alignment/README.md) for the full table of methods and links.
+Use `baoiad capabilities` to list all 51 entries. The [core benchmark](../../../baoiad/method_inventory.py) includes 37 methods. See the [optional adapters](../../adapters.md) for 14 more. The [paper results](../../../results/README.md) distinguish evaluation from same-state verification.
 
 ## What does `--methods all` mean?
 
@@ -63,7 +52,7 @@ python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad 
 
 Each method directory under `configs/` contains separate configs for MVTec AD (`_mvtec_strict.py`) and VisA (`_visa.py`). Choose based on your target dataset:
 
-- **MVTec AD** configs: intended to follow method-specific reference settings; consult the method-status manifest and record for validation limits
+- **MVTec AD** configs: intended to follow method-specific reference settings. See the [results](../../../results/reproduction.csv) for the verified settings.
 - **VisA** configs: repository-standardized settings; suitability for a cross-method comparison still depends on method prerequisites and protocol choices
 
 Point your data root to the appropriate dataset via `BAOIAD_DATA_ROOT` or `--cfg-options`.

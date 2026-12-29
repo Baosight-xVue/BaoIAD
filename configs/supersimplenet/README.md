@@ -66,39 +66,4 @@ python tools/test.py configs/supersimplenet/supersimplenet_256_mvtec_icpr_releas
 segmentation maximum and pixel map independently across the category in
 float32. It reports AUROC and AP for both image score branches and the pixel
 maps, plus the release's original AUPRO. Use this opt-in path only when checking
-the published release protocol. The historical result table retains that
-protocol label and must not be presented as the common AUPRO result.
-
-The Carpet command covers 117 test images. On the archived Carpet maps and masks
-the common AU-PRO@0.30 is 92.66%. The common AU-PRO is 90.63% and
-the historical author-protocol AU-PRO is 91.09% for the same predictions. Both are equal-weight
-class averages over all 15 MVTec AD categories and 1,725 test images from that single
-published run. The paper's table 3 values are the mean of five runs; the fixed
-ICPR README explicitly says the downloadable weights contain only the best
-single run, so exact agreement with the paper mean is not expected.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9826±0.0010 | 0.9762±0.0004 | 0.9088±0.0013 | 0.6549±0.0142 | 0.1660±0.0029 | 0.2892±0.0040 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9443 | 0.9832 | 0.9083 | 0.4023 | 0.9575 | 0.3554 | 0.8748 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 7.18 | 139.2 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/supersimplenet.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->
+the published release protocol.

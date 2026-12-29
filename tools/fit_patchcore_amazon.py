@@ -34,7 +34,7 @@ def main():
     from baoiad import register_all_modules
     from baoiad.registry import MODELS
     from baoiad.runtime import configure_offline_mode
-    from baoiad.utils.alignment_probe import set_global_seed
+    from baoiad.utils.training import set_global_seed
 
     configure_offline_mode(args.offline)
     register_all_modules()

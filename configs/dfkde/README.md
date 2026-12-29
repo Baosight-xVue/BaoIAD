@@ -2,7 +2,6 @@
 
 > Deep Feature Kernel Density Estimation for Anomaly Detection
 
-- **Paper**: Not recorded in the method-status manifest.
 - **Implementation source**: [upstream repository](https://github.com/open-edge-platform/anomalib); revision: `4f6af1acb0ee7b81f54cda036dd9f1c27f63b69a`
 - **Category**: Memory Bank
 - **Backbone**: ResNet-18 for the pinned Anomalib MVTec configuration
@@ -31,29 +30,3 @@ The default MVTec benchmark uses the pinned Anomalib-style tensor pipeline
 and the `resnet18.a1_in1k` backbone. It fits the density model on Train, saves
 the final fitted state, then runs image AUROC through the separate evaluation
 entry. The historical configuration remains available by explicit path.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.7558±0.0000 | 0.7164±0.0000 | 0.2106±0.0000 | 0.0000±0.0000 | 0.1986±0.0000 | 0.5385±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.7212 | 0.7302 | 0.7577 | 0.0980 | 0.7755 | 0.0492 | 0.2277 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 3.51 | 284.7 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/dfkde.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

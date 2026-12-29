@@ -10,17 +10,6 @@ Choose a [configuration](user_guides/config.md) for the method, dataset and trai
 
 Run `python tools/benchmark.py --protocol author-reference --data_root data/mvtec_ad --methods all --categories all` to train and evaluate any subset of methods across all categories. Results are collected into a unified table with image-level and pixel-level metrics.
 
-### Alignment Evidence
-
-Each core method has a record under [`docs/alignment/`](../alignment/) that records, where available:
-
-- The original paper / code reference used
-- Config-level hyperparameter provenance
-- Code-path parity checks (forward pass, loss computation, scoring)
-- Known implementation differences, runtime prerequisites, and validation limitations
-
-The machine-readable [method-status manifest](../alignment/method_status.json) is the source of truth for whether a record is partially verified or historical evidence. Referenced raw research artifacts are not part of the public release.
-
 ### Config System
 
 BaoIAD uses MMEngine's hierarchical config system with `_base_` inheritance. A typical method config is only a `model` definition — everything else (dataset, schedule, runtime) comes from base configs. See [Config System](user_guides/config.md) for details.

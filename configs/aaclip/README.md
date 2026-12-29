@@ -19,29 +19,3 @@ AACLIP learns attentive-affinitive visual and textual prompts to align CLIP feat
 | [`aaclip_vitl14_336_518_visa_32shot_stage2.py`](aaclip_vitl14_336_518_visa_32shot_stage2.py) | VisA, Stage 2, 32-shot |
 | [`aaclip_vitl14_336_518_visa_fullshot_stage1.py`](aaclip_vitl14_336_518_visa_fullshot_stage1.py) | VisA, Stage 1, full-shot |
 | [`aaclip_vitl14_336_518_visa_fullshot_stage2.py`](aaclip_vitl14_336_518_visa_fullshot_stage2.py) | VisA, Stage 2, full-shot |
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9484±0.0000 | 0.9763±0.0000 | — | — | — | — |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.4616 | 0.4450 | — | — | — | — | — | agg |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 106.05 | 9.4 | 518 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/aaclip.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

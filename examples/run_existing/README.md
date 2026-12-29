@@ -69,20 +69,10 @@ baoiad val \
 
 The CLI reloads both bundles, checks method/checkpoint/detector/inference-contract identity, runs predictions, and compares every published `pred_*` field. Exit code `0` means the gate passed; exit code `2` means numerical parity or alarm parity failed.
 
-### Offline positive and intentional-negative smoke
-
-The repository also includes a tiny offline replay so CI can demonstrate the comparator without publishing a model weight or requiring MVTec AD:
+### Check one field offline
 
 ```bash
-python examples/run_existing/deployment_regression.py \
-  --output-dir work_dirs/deployment-regression
+python examples/run_existing/deployment_regression.py --output-dir work_dirs/deployment-regression
 ```
 
-Expected output:
-
-```text
-positive: PASS
-intentional negative: PASS (gate rejected pred_score; max_abs=0.1)
-```
-
-The fixture is explicitly a minified replay, not a fresh inference result. It contains a real BaoIAD DRAEM CPU-deployment `pred_score` and a 4x4 crop of its anomaly map, with the source artifact SHA-256 recorded in the fixture. The positive arm compares the unchanged values; the negative arm adds `0.1` to `pred_score` and verifies that BaoIAD reports that exact field outside tolerance.
+The example compares a synthetic score and map with identical copies. It then adds 0.1 to the score and checks that the comparison flags only that field.

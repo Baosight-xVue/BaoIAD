@@ -121,7 +121,7 @@ class GeneralADAuthorGraph(nn.Module):
 
 
 def project_scores(scores: Tensor, top_k: int, sigma: float, radius: int) -> tuple[Tensor, Tensor]:
-    """Apply the archived author CPU postprocessing to raw patch logits."""
+    """Apply the author CPU postprocessing to raw patch logits."""
     scores = scores.detach().cpu()
     if scores.ndim != 2 or scores.shape[1] != PATCH_SIDE**2:
         raise ValueError('GeneralAD patch logits have the wrong dimensions.')

@@ -208,7 +208,7 @@ python tools/train.py <config> --work-dir runs/bottle \
 
 BaoIAD provides two config variants for most methods:
 
-- **`*_strict.py`** (e.g., `patchcore_wrn50_256_mvtec_strict.py`): Reference configs that align with the original paper implementation, using whatever backbone, resolution, and hyperparameters the original authors specified. These are the configs used for alignment evidence in [`docs/alignment/`](../../../docs/alignment/).
+- **`*_strict.py`** (e.g., `patchcore_wrn50_256_mvtec_strict.py`): Reference configs that align with the original paper implementation, using whatever backbone, resolution, and hyperparameters the original authors specified.
 - **`*_unified.py`** or configs without a `strict` suffix: Configs using repository-standardized settings such as `configs/_base_/backbones/wide_resnet50_unified.py`. Shared initialization removes one source of variation but does not by itself guarantee that different methods are directly or fairly comparable.
 
 Use `strict` configs when reproducing a specific paper's results. Use unified configs when comparing methods head-to-head.

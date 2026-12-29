@@ -22,16 +22,16 @@ from baoiad.registry import MODELS
 
 def _get_musc_ref_path():
     """Get the path to the local MuSc reference repo."""
-    # Navigate from this file to project root, then prefer .refs/MuSc.
+    # Navigate from this file to project root, then prefer third_party/MuSc.
     # this_dir = baoiad/models/backbones/
     # project_root = BaoIAD/
     this_dir = os.path.dirname(os.path.abspath(__file__))
     project_root = os.path.dirname(os.path.dirname(os.path.dirname(this_dir)))
-    for rel_path in (os.path.join('.refs', 'MuSc'), os.path.join('ref', 'MuSc')):
+    for rel_path in (os.path.join('third_party', 'MuSc'), os.path.join('ref', 'MuSc')):
         candidate = os.path.join(project_root, rel_path)
         if os.path.exists(candidate):
             return candidate
-    return os.path.join(project_root, '.refs', 'MuSc')
+    return os.path.join(project_root, 'third_party', 'MuSc')
 
 
 def _try_import_musc_open_clip():

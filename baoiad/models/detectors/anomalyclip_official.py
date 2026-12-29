@@ -137,7 +137,7 @@ class AnomalyCLIPOfficialDetector(VisionLanguageADModel):
         gaussian_sigma: float = 4.0,
         dpam_layer: int = 20,
         official_checkpoint: Optional[str] = None,
-        reference_root: str = '.refs/AnomalyCLIP',
+        reference_root: str = 'third_party/AnomalyCLIP',
         require_official_assets: bool = True,
         freeze_prompt_learner: bool = False,
         enable_train_loss: bool = True,

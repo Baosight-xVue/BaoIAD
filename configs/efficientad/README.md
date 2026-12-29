@@ -34,29 +34,3 @@ loading. The inference config safely reloads the converted tensor-only file
 and uses the saved calibration. Set the dataset category to the one in the run
 receipt. This configuration follows the fixed local state and Anomalib
 inference comparison.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9795±0.0000 | 0.9585±0.0000 | 0.8933±0.0000 | 0.5812±0.0000 | 0.0000±0.0000 | 0.0000±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9193 | 0.9786 | 0.8891 | 0.4121 | 0.9407 | 0.3432 | 0.8598 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 3.36 | 297.4 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/efficientad.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

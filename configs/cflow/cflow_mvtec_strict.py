@@ -1,7 +1,7 @@
 # Strict official CFlow alignment path.
 #
 # Reference:
-# - repo: `.refs/cflow-ad`
+# - repo: `third_party/cflow-ad`
 # - commit: `b2ebf9e673a0aa46992a3b18367ec066a57bba89`
 # - README MVTec commands use per-category input sizes instead of a fixed 256.
 
@@ -108,7 +108,7 @@ model = dict(
     permute_soft=True,
     author_protocol=True,
     fiber_batch_size=256,
-    reference_repo='.refs/cflow-ad',
+    reference_repo='third_party/cflow-ad',
     require_official_reference=True,
     cohort_normalization=True,
 )

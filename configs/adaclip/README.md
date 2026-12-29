@@ -15,29 +15,3 @@ AdaCLIP adaptively adjusts CLIP's visual and textual representations using learn
 |--------|-------------|
 | [`adaclip_vitl14_336_518_mvtec_strict.py`](adaclip_vitl14_336_518_mvtec_strict.py) | MVTec AD reference configuration |
 | [`adaclip_vitl14_336_518_visa.py`](adaclip_vitl14_336_518_visa.py) | VisA |
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.8455±0.0087 | 0.8587±0.0229 | 0.7812±0.0235 | — | — | — |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.8385 | 0.9528 | 0.8123 | 0.3481 | 0.8707 | 0.2974 | 0.8854 | agg |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 141.74 | 7.1 | 518 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/adaclip.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

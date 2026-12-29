@@ -1,0 +1,13 @@
+BaoIAD
+Copyright BaoIAD contributors
+
+Optional adapters use Anomalib (Intel Corporation and contributors, Apache License 2.0),
+revision 0cc8e6331a2a667fdb286b981d335393dc846383. Retain the applicable upstream
+notices when distributing dependencies. MH-PatchCore credits NickF93. CS-Flow
+files in the upstream dependency include MIT notices. The upstream dependency
+also provides the GeneralAD, FoundAD, INP-Former and AnomalyVFM attributions.
+
+The BaoIAD license does not cover separately obtained third-party source,
+datasets or weights. Check the terms for each resource before use or
+redistribution. CFM, L2BT and RAD have non-commercial restrictions, and
+SuperADD uses CC BY-NC terms.

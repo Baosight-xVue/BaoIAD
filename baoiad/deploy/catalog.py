@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from baoiad.method_inventory import METHODS as LEGACY_METHODS
+from baoiad.method_inventory import METHODS as CORE_METHODS
 from baoiad.method_inventory import MethodEntry
 
 
@@ -66,36 +66,36 @@ class DeploymentCapability:
         }
 
 
-ANOMALIB14_METHODS: tuple[MethodEntry, ...] = (
+ADAPTER_METHODS: tuple[MethodEntry, ...] = (
     MethodEntry("anomalyvfm", "AnomalyVFM", "Vision foundation / zero-shot",
-                ("configs/anomalib14/anomalyvfm.py", "configs/anomalib14/anomalyvfm_author_deploy.py"), "", ""),
+                ("configs/anomalyvfm/anomalyvfm.py", "configs/anomalyvfm/anomalyvfm_author_deploy.py"), ""),
     MethodEntry("csflow", "CSFlow", "Normalizing flow",
-                ("configs/anomalib14/csflow.py", "configs/anomalib14/csflow_author_largest.py"), "", ""),
+                ("configs/csflow/csflow.py", "configs/csflow/csflow_author_largest.py"), ""),
     MethodEntry("fre", "FRE-PCA", "Feature-memory / density",
-                ("configs/anomalib14/fre.py", "configs/anomalib14/fre_pca.py",
-                 "configs/anomalib14/fre_author_b5_pca_456_mvtec.py"), "", ""),
+                ("configs/fre/fre.py", "configs/fre/fre_pca.py",
+                 "configs/fre/fre_author_b5_pca_456_mvtec.py"), ""),
     MethodEntry("inpformer", "INP-Former", "Reconstruction / ViT",
-                ("configs/anomalib14/inpformer.py",), "", ""),
+                ("configs/inpformer/inpformer.py",), ""),
     MethodEntry("l2bt", "L2BT", "Knowledge distillation",
-                ("configs/anomalib14/l2bt.py", "configs/anomalib14/l2bt_author_deploy.py"), "", ""),
+                ("configs/l2bt/l2bt.py", "configs/l2bt/l2bt_author_deploy.py"), ""),
     MethodEntry("patchflow", "PatchFlow", "Normalizing flow",
-                ("configs/anomalib14/patchflow.py",), "", ""),
+                ("configs/patchflow/patchflow.py",), ""),
     MethodEntry("stfpm", "STFPM", "Knowledge distillation",
-                ("configs/anomalib14/stfpm.py", "configs/stfpm/stfpm_author_release.py"), "", ""),
+                ("configs/stfpm/stfpm.py", "configs/stfpm/stfpm_author_release.py"), ""),
     MethodEntry("mhpatchcore", "MH-PatchCore", "Feature-memory / density",
-                ("configs/anomalib14/mhpatchcore.py", "configs/anomalib14/mhpatchcore_author_deploy.py"), "", ""),
+                ("configs/mhpatchcore/mhpatchcore.py", "configs/mhpatchcore/mhpatchcore_author_deploy.py"), ""),
     MethodEntry("generalad", "GeneralAD", "Discriminative",
-                ("configs/anomalib14/generalad.py", "configs/anomalib14/generalad_author_deploy.py"), "", ""),
+                ("configs/generalad/generalad.py", "configs/generalad/generalad_author_deploy.py"), ""),
     MethodEntry("cfm", "CFM", "RGB+3D multimodal",
-                ("configs/anomalib14/cfm.py", "configs/anomalib14/cfm_rgbxyz.py"), "", ""),
+                ("configs/cfm/cfm.py", "configs/cfm/cfm_rgbxyz.py"), ""),
     MethodEntry("foundad", "FoundAD", "Few-shot / registration",
-                ("configs/anomalib14/foundad.py",), "", ""),
+                ("configs/foundad/foundad.py",), ""),
     MethodEntry("rad", "RAD", "Feature-memory / density",
-                ("configs/anomalib14/rad.py", "configs/anomalib14/rad_author_shared_deploy.py"), "", ""),
+                ("configs/rad/rad.py", "configs/rad/rad_author_shared_deploy.py"), ""),
     MethodEntry("vlmad", "VLM-AD", "Vision-language / foundation",
-                ("configs/anomalib14/vlmad.py",), "", ""),
+                ("configs/vlmad/vlmad.py",), ""),
     MethodEntry("superadd", "SuperADD", "Feature-memory / density",
-                ("configs/anomalib14/superadd.py", "configs/anomalib14/superadd_author_deploy.py"), "", ""),
+                ("configs/superadd/superadd.py", "configs/superadd/superadd_author_deploy.py"), ""),
 )
 
 
@@ -186,7 +186,7 @@ _GRAPH_COMPONENTS_BY_MODEL: dict[str, dict[str, tuple[str, ...]]] = {
     "aaclip": {"AACLIPAuthorDeployDetector": ("author_score",)},
     "uflow": {"UFlowAuthorDeployDetector": ("feature_extractor", "flow")},
     "rdpp": {"RDPPAuthorDeployDetector": ("encoder", "proj", "bn", "decoder")},
-    "uninet": {"UniNetSource1203DeployDetector": ("source",)},
+    "uninet": {"UniNetAuthorDeployDetector": ("source",)},
     "uniad": {"UniADAuthorDeployDetector": ("network",)},
     "saaplus": {"SAAPlusAuthorCohortDeployDetector": ()},
     "inpformer": {"InpformerAuthorDeployDetector": ("network",)},
@@ -213,7 +213,7 @@ _MODEL_TYPES: dict[str, tuple[str, ...]] = {
     "dinomaly": ("DinomalyDetector", "DinomalyAuthorReleaseDetector"),
     "simplenet": ("SimpleNetDetector",), "rdpp": ("RDPPDetector", "RDPPAuthorDeployDetector"),
     "ast": ("ASTDetector", "ASTPaperRGBDetector"), "rd": ("ReverseDistillation",),
-    "uninet": ("UniNetDetector", "UniNetSource1203DeployDetector"),
+    "uninet": ("UniNetDetector", "UniNetAuthorDeployDetector"),
     "supersimplenet": ("SuperSimpleNetDetector", "SuperSimpleNetReleaseDetector"),
     "vitad": ("ViTADDetector",), "uflow": ("UFlowDetector", "UFlowAuthorDeployDetector"),
     "efficientad": ("EfficientADDetector", "EfficientADPaperReferenceDetector"),
@@ -283,7 +283,7 @@ _REQUIRED_STATE_BY_MODEL: dict[str, dict[str, tuple[str, ...]]] = {
     "superadd": {"SuperADDAuthorDeployDetector": ("published_encoder", "eight_published_banks_and_thresholds")},
     "saaplus": {"SAAPlusAuthorCohortDeployDetector": (
         "grounding_dino_task_state", "pinned_bert_state_and_tokenizer", "sam_vit_h_state",
-        "wide_resnet50_racm_state", "author_source_and_sm80_extension", "fixed_test_category_rosters",
+        "wide_resnet50_racm_state", "author_source_and_sm80_extension", "complete_category_inputs",
     )},
     "generalad": {
         "GeneralADAuthorDeployDetector": ("original_selected_lightning_state", "pinned_author_scoring_source"),
@@ -291,7 +291,7 @@ _REQUIRED_STATE_BY_MODEL: dict[str, dict[str, tuple[str, ...]]] = {
     "adaclip": {
         "AdaCLIPAuthorDeployDetector": (
             "clip_visual_and_text_weights", "released_38_key_prompt_and_projection_state",
-            "tokenized_class_templates", "historical_class_rng_boundaries",
+            "tokenized_class_templates", "kmeans_rng_state",
         ),
     },
     "musc": {
@@ -432,7 +432,7 @@ def _build(entry: MethodEntry) -> DeploymentCapability:
 
 
 ALL_METHODS: tuple[DeploymentCapability, ...] = tuple(
-    _build(entry) for entry in (*LEGACY_METHODS, *ANOMALIB14_METHODS)
+    _build(entry) for entry in (*CORE_METHODS, *ADAPTER_METHODS)
 )
 
 _BY_NAME = {
@@ -458,4 +458,4 @@ def get_capabilities(method: str | None = None) -> list[dict[str, Any]] | dict[s
     return capability.to_record()
 
 
-__all__ = ["ALL_METHODS", "ANOMALIB14_METHODS", "DeploymentCapability", "get_capabilities"]
+__all__ = ["ALL_METHODS", "ADAPTER_METHODS", "DeploymentCapability", "get_capabilities"]

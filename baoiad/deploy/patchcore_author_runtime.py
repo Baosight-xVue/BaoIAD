@@ -24,7 +24,7 @@ from baoiad.registry import MODELS
 
 _SOURCE_COMMIT = "fcaa92f124fb1ad74a7acf56726decd4b27cbcad"
 _SOURCE_MANIFEST = "eeaa80cfb5d0a554ae9735b3e62955db6ed4f2cc997776e2df9f8bde6342cff9"
-# Same release file hashes, with the archived machine path omitted.
+# Portable manifest for the same release files.
 _PORTABLE_SOURCE_MANIFEST = "e39c9aa2d7482e980b7dea6705f26d9f8d5f1cba7c8a5488f5cd7fa99a677ea4"
 _ASSET_MANIFEST = "fe785bc219ca3d0cc754d858a85b619f97c9efe754bef15841991aaa3f7cf575"
 _WEIGHT_SHA = "95faca4d11227dddf8633dbb5ff6c8a9003c1aa5b8945c73834b8007b10950b8"
@@ -99,8 +99,8 @@ def _author_modules(directory: Path, manifest: Path):
     return model, common
 
 
-def _author_indexes(manifest: Path, paths: dict[str, str]) -> dict[str, tuple[Path, str, int]]:
-    data = _verified_json(manifest, _ASSET_MANIFEST)
+def _author_indexes(manifest: Path, paths: dict[str, str], expected: str = _ASSET_MANIFEST) -> dict[str, tuple[Path, str, int]]:
+    data = _verified_json(manifest, expected)
     if data["author_release_commit"] != _SOURCE_COMMIT or data["archive_recipe"] != _RECIPE:
         raise ValueError("Unexpected Amazon PatchCore bank recipe or revision.")
     if set(paths) != set(data["categories"]) or len(paths) != 15:
@@ -131,10 +131,11 @@ class PatchCoreAmazonAuthorDeployDetector(BaseModel):
         release_params: str,
         release_indices: dict[str, str],
         data_preprocessor: dict | None = None,
+        index_manifest_sha256: str = _ASSET_MANIFEST,
     ) -> None:
         super().__init__(data_preprocessor=data_preprocessor)
         recipe = _author_recipe(Path(release_params))
-        self._indexes = _author_indexes(Path(index_manifest), release_indices)
+        self._indexes = _author_indexes(Path(index_manifest), release_indices, index_manifest_sha256)
         model, common = _author_modules(Path(author_source).resolve(strict=True), Path(author_manifest))
         weight = Path(backbone_checkpoint)
         _verify_file(weight, _WEIGHT_SHA)

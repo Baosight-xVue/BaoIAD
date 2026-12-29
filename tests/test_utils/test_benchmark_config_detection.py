@@ -40,7 +40,9 @@ def test_repo_inventory_configs_exist():
         assert (ROOT / 'configs' / slug).is_dir(), slug
         assert list((ROOT / 'configs' / slug).glob('*.py')), slug
     public_dirs = {p.name for p in (ROOT / 'configs').iterdir() if p.is_dir() and not p.name.startswith('_')}
-    assert public_dirs == set(_method_slugs())
+    from baoiad.deploy.catalog import ALL_METHODS, ADAPTER_METHODS
+    assert public_dirs == {entry.slug for entry in ALL_METHODS}
+    assert public_dirs - {entry.slug for entry in ADAPTER_METHODS} == set(_method_slugs())
 
 
 def test_benchmark_priority_is_limited_to_repo_methods():

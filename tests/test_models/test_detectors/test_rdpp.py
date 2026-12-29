@@ -31,7 +31,7 @@ def _make_strict_data_samples(batch_size, H=256, W=256):
 
 class TestRDPPDetector(TestCase):
     def setUp(self):
-        self.cfg = dict(type='RDPPDetector', backbone='wide_resnet50_2')
+        self.cfg = dict(type='RDPPDetector', backbone=dict(type='RawBackbone', backbone_name='wide_resnet50_2', pretrained=False))
 
     def test_forward_tensor(self):
         model = MODELS.build(self.cfg)
@@ -55,7 +55,7 @@ class TestRDPPDetector(TestCase):
         assert len(out) == 2
 
     def test_strict_forward_loss(self):
-        model = MODELS.build(dict(type='RDPPDetector', backbone='wide_resnet50_2', strict=True))
+        model = MODELS.build(dict(type='RDPPDetector', backbone=dict(type='RawBackbone', backbone_name='wide_resnet50_2', pretrained=False), strict=True))
         model.train()
         model.proj_loss.sinkhorn = lambda x, y: torch.mean(torch.abs(x - y))
         data_samples = _make_strict_data_samples(2, 64, 64)
@@ -64,7 +64,7 @@ class TestRDPPDetector(TestCase):
         assert torch.isfinite(out['loss'])
 
     def test_strict_train_step_with_multi_optimizer(self):
-        model = MODELS.build(dict(type='RDPPDetector', backbone='wide_resnet50_2', strict=True))
+        model = MODELS.build(dict(type='RDPPDetector', backbone=dict(type='RawBackbone', backbone_name='wide_resnet50_2', pretrained=False), strict=True))
         model.train()
         model.proj_loss.sinkhorn = lambda x, y: torch.mean(torch.abs(x - y))
 

@@ -15,29 +15,3 @@ FastFlow uses fully convolutional normalizing flows to estimate the likelihood o
 |--------|-------------|
 | [`fastflow_wrn50_256_mvtec_strict.py`](fastflow_wrn50_256_mvtec_strict.py) | MVTec AD reference configuration |
 | [`fastflow_wrn50_256_visa.py`](fastflow_wrn50_256_visa.py) | VisA |
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9328±0.0042 | 0.9688±0.0025 | 0.8943±0.0041 | 0.3233±0.0168 | 0.0000±0.0000 | 0.0000±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9259 | 0.9763 | 0.8910 | 0.3608 | 0.9375 | 0.2848 | 0.8919 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 14.81 | 67.5 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/fastflow.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

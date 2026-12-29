@@ -5,7 +5,7 @@ _base_ = [
 ]
 
 # Strict anomalib-aligned SuperSimpleNet config.
-# Reference: `.refs/anomalib/src/anomalib/models/image/supersimplenet/`
+# Reference: `third_party/anomalib/src/anomalib/models/image/supersimplenet/`
 # - backbone: `wide_resnet50_2.tv_in1k`
 # - layers: `layer2`, `layer3`
 # - adaptor lr=1e-4, weight_decay=1e-2

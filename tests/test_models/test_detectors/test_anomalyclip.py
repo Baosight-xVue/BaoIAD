@@ -88,7 +88,7 @@ def test_official_detector_requires_reference_assets():
 def test_official_detector_requires_checkpoint_when_configured():
     cfg = dict(
         type='AnomalyCLIPOfficialDetector',
-        reference_root='.refs/AnomalyCLIP',
+        reference_root='third_party/AnomalyCLIP',
         official_checkpoint=os.path.join('/tmp', 'missing_anomalyclip_epoch_15.pth'),
         require_official_assets=True,
     )

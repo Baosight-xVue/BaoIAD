@@ -5,7 +5,7 @@ import re
 import pytest
 
 from baoiad.deploy.catalog import ALL_METHODS, get_capabilities
-from baoiad.method_inventory import METHODS as LEGACY_METHODS
+from baoiad.method_inventory import METHODS as CORE_METHODS
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -18,7 +18,7 @@ def test_catalog_contains_exactly_51_unique_methods():
     assert len(ALL_METHODS) == 51
     assert len(slugs) == len(set(slugs))
     assert len(displays) == len(set(displays))
-    assert slugs[:37] == [method.slug for method in LEGACY_METHODS]
+    assert slugs[:37] == [method.slug for method in CORE_METHODS]
     assert set(slugs[37:]) == {
         "anomalyvfm", "csflow", "fre", "inpformer", "l2bt", "patchflow",
         "stfpm", "mhpatchcore", "generalad", "cfm", "foundad", "rad",

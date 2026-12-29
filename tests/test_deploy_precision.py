@@ -151,7 +151,7 @@ def test_native_cuda_prediction_restores_precision_when_model_raises():
 
 @pytest.mark.parametrize('detector,conv,matmul', [
     ('AnomalyCLIPAuthorDeployDetector', 'cudnn_tf32_enabled', 'cuda_matmul_tf32_enabled'),
-    ('AnomalyDINOAuthorSealedDetector', 'cudnn_tf32', 'cuda_matmul_tf32'),
+    ('AnomalyDINOAuthorDetector', 'cudnn_tf32', 'cuda_matmul_tf32'),
 ])
 @pytest.mark.parametrize('enabled', [True, False])
 def test_author_reload_respects_separate_cuda_flags(detector, conv, matmul, enabled):

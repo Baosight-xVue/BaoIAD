@@ -21,7 +21,7 @@ _DECODER_BLOCKS = ("latent_input", "inverse_pyramid", "extra_layers", "final_lay
 
 
 @TRANSFORMS.register_module()
-class GanomalyFigure4Input:
+class GanomalyAuthorBatchInput:
     """Restore the original grayscale or RGB preprocessing from bound raw pixels."""
 
     def __init__(self, dataset: str) -> None:
@@ -35,12 +35,12 @@ class GanomalyFigure4Input:
     def __call__(self, row):
         with Image.open(row["img_path"]) as image:
             if image.mode != self.mode:
-                raise ValueError(f"Figure 4 requires a lossless {self.mode} raster.")
+                raise ValueError(f"GANomaly requires a lossless {self.mode} raster.")
             row["ori_shape"] = (image.height, image.width)
             tensor = self.pipeline(image).contiguous()
         expected = row.get("input_sha256")
         if expected and sha256(tensor.numpy().tobytes()).hexdigest() != expected:
-            raise ValueError(f"Figure 4 preprocessed input identity differs for {row['img_path']}.")
+            raise ValueError(f"GANomaly preprocessed input identity differs for {row['img_path']}.")
         row["img"] = tensor
         row["img_shape"] = tuple(tensor.shape[-2:])
         return row

@@ -37,29 +37,3 @@ Set `model.index_path` to this output for scoring. Fitting uses the entire
 ordered normal training pool, the author's 128-dimensional projection, and a
 10% coreset. The fit command reads the train split and defaults to seed 0 with
 CPU execution.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9794±0.0000 | 0.9790±0.0000 | 0.9152±0.0000 | 0.6505±0.0000 | 0.0000±0.0000 | 0.0000±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.8896 | 0.9770 | 0.8700 | 0.4075 | 0.9071 | 0.3834 | 0.8492 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 6.58 | 152.0 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/patchcore.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

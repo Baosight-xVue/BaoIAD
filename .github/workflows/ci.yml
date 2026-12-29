@@ -95,6 +95,7 @@ jobs:
             tests/method_inventory \
             tests/test_checkpoint_cli_policy.py \
             tests/test_checkpoint_policy.py \
+            tests/test_deploy_public_configs.py \
             tests/test_configs.py \
             tests/test_configs/test_data_root.py \
             tests/test_datasets/test_dataset_taxonomy.py \
@@ -102,13 +103,11 @@ jobs:
             tests/test_registry.py \
             tests/test_release \
             tests/test_runtime_policy.py
-      - name: Run portable examples and paper replays
+      - name: Run offline examples
         run: |
           python examples/run_existing/quick_demo.py
           bash examples/custom_method/run_demo.sh
           python examples/run_existing/deployment_regression.py
-          python examples/uniad/verify_uniad_receipts.py
-          python examples/aa_clip/compare.py
           python -m pytest -q examples/run_existing/tests
 
   optional-extras:

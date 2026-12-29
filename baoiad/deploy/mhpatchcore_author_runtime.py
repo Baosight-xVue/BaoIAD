@@ -147,9 +147,9 @@ class MHPatchCoreAuthorDeployDetector(BaseModel):
     """Keep IPCA, covariance, memory and FAISS scoring in the verified author runtime."""
 
     def __init__(self, author_source, frozen_scope, backbone_checkpoint, fitted_root,
-                 data_preprocessor=None) -> None:
+                 data_preprocessor=None, scope_sha256: str = _SCOPE) -> None:
         super().__init__(data_preprocessor=data_preprocessor)
-        scope = json.loads(_verify(Path(frozen_scope), _SCOPE).read_text())["methods"]["MHPatchCore"]
+        scope = json.loads(_verify(Path(frozen_scope), scope_sha256).read_text())["methods"]["MHPatchCore"]
         author_root = Path(author_source).resolve(strict=True)
         self._recipe = _verify_bound(author_root / _RECIPE_PATH, scope["author_config"])
         self._weight = _verify_bound(Path(backbone_checkpoint).resolve(strict=True), scope["backbone"])

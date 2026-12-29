@@ -42,7 +42,7 @@ def verified_sources(root: str, manifest: str, identity: str) -> Path:
     for name, proof in files.items():
         file = (root / name).resolve(strict=True)
         if not file.is_relative_to(root) or not file.is_file():
-            raise ValueError(f'AnomalyVFM source path escaped its admitted root: {name}')
+            raise ValueError(f'AnomalyVFM source path escaped its configured root: {name}')
         if file.stat().st_size != proof['bytes'] or file_sha256(file) != proof['sha256']:
             raise ValueError(f'AnomalyVFM source bytes drifted: {name}')
     return root
@@ -122,7 +122,7 @@ def author_modules(author_src, author_manifest, radio_src, radio_manifest, radio
         local_hub.__kwdefaults__ = original.__kwdefaults__
         model = local_hub(version='radio_v2.5-l')
         if local_loads != [BASE_URL] or not type(model).__module__.startswith(f'{radio_package}.radio.'):
-            raise RuntimeError('AnomalyVFM Hub did not load the admitted NVIDIA RADIO base.')
+            raise RuntimeError('AnomalyVFM Hub did not load the specified NVIDIA RADIO base.')
         return model
 
     source = author / 'models' / 'radio.py'

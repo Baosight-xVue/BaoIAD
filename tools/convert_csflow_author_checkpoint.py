@@ -16,7 +16,7 @@ from mmengine.registry import init_default_scope
 
 from baoiad import register_all_modules
 from baoiad.checkpoint import load_checkpoint
-from baoiad.datasets.anomalib14_fewshot import file_sha256
+from baoiad.datasets.fewshot import file_sha256
 from baoiad.registry import MODELS
 
 AUTHOR_COMMIT = '88a13b8b3c6eeb1e9bfdcef453adb552fb476cd3'
@@ -102,7 +102,7 @@ def main() -> None:
     )
 
     register_all_modules()
-    cfg = Config.fromfile(ROOT / 'configs/anomalib14/csflow_author_768.py')
+    cfg = Config.fromfile(ROOT / 'configs/csflow/csflow_author_768.py')
     init_default_scope(cfg.default_scope)
     cfg.model.author_backbone_weights = str(args.backbone_weights)
     detector = MODELS.build(cfg.model).eval()

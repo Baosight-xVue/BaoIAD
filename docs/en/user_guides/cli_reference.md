@@ -142,13 +142,13 @@ BaoIAD does not generate or distribute the official order artifact. The script e
 
 ### tools/check_method_inventory.py
 
-Validates the repo-local method inventory and documentation layout. Checks that all 37 methods have valid configs, READMEs, alignment records, and required README sections.
+Checks the core method list for duplicate names, missing configurations and missing README files.
 
 ```bash
 python tools/check_method_inventory.py
 ```
 
-No arguments. Exits with code 0 on success, 1 on failure. Outputs `PASS` or `FAIL` with detailed error messages.
+No arguments. Exits with code 0 on success, 1 on failure. Errors identify the affected method and path.
 
 ### tools/env.sh
 

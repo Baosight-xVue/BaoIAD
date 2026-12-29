@@ -100,7 +100,8 @@ def test_uninet_strict_config_matches_anomalib_runtime():
     cfg = Config.fromfile(ROOT / 'configs' / 'uninet' / 'uninet_256_mvtec_strict.py')
 
     assert cfg.benchmark_multi_class is False
-    assert cfg.benchmark_keep_dataloader_workers is True
+    # The CLI can override the worker count. The standalone defaults are checked below.
+    assert cfg.benchmark_keep_dataloader_workers is False
     assert cfg.benchmark_preserve_checkpoint_hooks is True
     assert cfg.benchmark_result_selector == {'mode': 'best', 'metric': 'image_auroc'}
     assert cfg.train_dataloader.batch_size == 32

@@ -44,9 +44,44 @@ def array_digest(value):
                 sha256=hashlib.sha256(value.tobytes()).hexdigest())
 
 
+def predict_maps(model, image):
+    """Run object localization before filtering and rescoring defect proposals."""
+    thresholds = model.box_threshold, model.text_threshold
+    objects, _, area = model.ensemble_text_guided_mask_proposal(
+        image, [model.object_prompt], ["PlaceHolder"], model.object_max_area,
+        model.object_min_area, *thresholds)
+    model.defect_max_area = area * model.defect_area_threshold
+    model.defect_min_area = 0.0
+    proposals, logits, _ = model.ensemble_text_guided_mask_proposal(
+        image, model.defect_prompt_list, model.filter_prompt_list,
+        model.defect_max_area, model.defect_min_area, *thresholds)
+    masks, scores, saliency = model.saliency_prompting(image, objects, proposals, logits)
+    anomaly = model.confidence_prompting(masks, scores, saliency)
+    model.is_sam_set = False
+    return anomaly, saliency
+
+
+def normalize_category(anomalies, similarities):
+    """Normalize each field over the entire category after bicubic resizing."""
+    import numpy as np
+
+    if not anomalies or len(anomalies) != len(similarities):
+        raise ValueError("Expected one anomaly map and one similarity map per image.")
+
+    def normalize(values):
+        batch = np.stack(values)
+        lo, hi = batch.min(), batch.max()
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return (batch - lo) / (hi - lo)
+
+    maps = normalize(anomalies)
+    return dict(anomaly_maps=maps, similarity_maps=normalize(similarities),
+                image_scores=maps.reshape(len(maps), -1).max(axis=1))
+
+
 def run(asset, query, output):
     if sys.version_info[:3] != (3, 9, 25):
-        raise RuntimeError("SAA+ requires the archived CPython 3.9.25 runtime.")
+        raise RuntimeError("SAA+ requires CPython 3.9.25 runtime.")
     import cv2
     import numpy as np
     import torch
@@ -59,6 +94,7 @@ def run(asset, query, output):
             or importlib.metadata.version("matplotlib") != "3.7.3"
             or torch.cuda.device_count() != 1 or torch.cuda.get_device_capability(0) != (8, 0)):
         raise RuntimeError("SAA+ requires its pinned dependencies and one visible sm80 GPU.")
+    checked(asset / "weights/groundingdino_swint_ogc.pth", query["grounding_sha256"])
     source = asset / "source"
     sys.path[:0] = [str(source), str(source / "GroundingDINO"), str(source / "SAM")]
     import groundingdino
@@ -104,8 +140,6 @@ def run(asset, query, output):
     dataset, category = query["dataset"], query["category"]
     prompts = SAA.build_general_prompts(category) + SAA.manul_prompts[dataset][category]
     properties = SAA.property_prompts[dataset][category]
-    if json.loads(json.dumps(prompts)) != query["prompts"]["text"] or properties != query["prompts"]["properties"]:
-        raise ValueError("The author prompts differ from the accepted class prompts.")
     model.set_ensemble_text_prompts(prompts, verbose=False)
     model.set_property_text_prompts(properties, verbose=False)
     model = model.to("cuda:0")
@@ -113,8 +147,9 @@ def run(asset, query, output):
     wrn, = (asset / "torch/hub/checkpoints").glob("*.pth")
     weights = torch.load(wrn, map_location="cpu")
     consumed = model.visual_saliency_extractor.backbone.state_dict()
-    expected_counters = {row["key"]: row["value"] for row in
-                         read_json(asset / "evidence/wrn-native-load.json")["serialized_counter_casts"]}
+    expected_counters = {key: value.item() for key, value in weights.items()
+                         if key.endswith("num_batches_tracked") and value.ndim == 0
+                         and value.dtype == torch.float32}
     casts = set()
     for key, value in consumed.items():
         weight = weights[key]
@@ -130,9 +165,6 @@ def run(asset, query, output):
         raise ValueError("Incomplete SAA+ WRN state restoration.")
     del consumed, weights
 
-    raw = frozen_function(asset / "evidence/native_pair_v2_65.py", "raw_bao", {})
-    project = frozen_function(asset / "evidence/release_projection.py", "project_category",
-                              dict(cv2=cv2, np=np))
     provenance, anomalies, similarities, target_maps = [], [], [], []
     for row in query["rows"]:
         image = cv2.imread(str(checked(Path(row["image"]), row["image_sha256"])), cv2.IMREAD_COLOR)
@@ -145,9 +177,8 @@ def run(asset, query, output):
             if mask is None:
                 raise ValueError(f"Could not decode SAA+ mask {row['mask']}")
             mask[mask > 0] = 255
-        anomaly, similarity = raw(model, image)
-        # The qualified projection stacks only resized maps. Avoid retaining
-        # native-resolution maps for the duration of a long category.
+        anomaly, similarity = predict_maps(model, image)
+        # Resize each map before stacking to limit peak memory.
         anomalies.append(cv2.resize(anomaly, (400, 400), interpolation=cv2.INTER_CUBIC))
         similarities.append(cv2.resize(similarity, (400, 400), interpolation=cv2.INTER_CUBIC))
         target_maps.append(cv2.resize((mask > 0).astype(mask.dtype), (400, 400),
@@ -156,9 +187,7 @@ def run(asset, query, output):
                                raw_label=array_digest(np.int64(row["label"])),
                                raw_anomaly=array_digest(anomaly), raw_similarity=array_digest(similarity)))
 
-    # Same-size OpenCV resize returns a byte-identical copy. Reuse the sealed
-    # routine to preserve stack promotion, extrema and nonfinite behavior.
-    projection = project(anomalies, similarities, target_maps)
+    projection = normalize_category(anomalies, similarities)
     for i, (row, raw_digests) in enumerate(zip(query["rows"], provenance)):
         final = dict(final_anomaly=projection["anomaly_maps"][i],
                      final_similarity=projection["similarity_maps"][i],

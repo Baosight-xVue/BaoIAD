@@ -29,16 +29,16 @@ def _project(tmp_path: Path):
 
 def test_repo_relative_directory_asset_is_resolved_and_manifested(tmp_path):
     repo, config, invocation = _project(tmp_path)
-    model_dir = repo / ".refs" / "model"
+    model_dir = repo / "third_party" / "model"
     (model_dir / "nested").mkdir(parents=True)
     (model_dir / "config.json").write_text("{}")
     (model_dir / "nested" / "weights.bin").write_bytes(b"weights")
 
     roots = _asset_roots(config, invocation)
-    found = list(_asset_paths({"model_path": ".refs/model"}, roots))
+    found = list(_asset_paths({"model_path": "third_party/model"}, roots))
     manifest = _asset_manifest(found[0][1])
 
-    assert found == [(".refs/model", model_dir)]
+    assert found == [("third_party/model", model_dir)]
     assert manifest["kind"] == "directory"
     assert set(manifest["files"]) == {"config.json", "nested/weights.bin"}
     assert len(manifest["sha256"]) == 64

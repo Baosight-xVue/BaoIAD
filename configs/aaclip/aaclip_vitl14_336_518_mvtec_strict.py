@@ -6,13 +6,7 @@ Reference freeze:
 - Runtime authority: `train.py`, `test.py`, `forward_utils.py`
 - Official protocol: two-stage VisA training, then MVTec evaluation
 
-This config is the strict MVTec evaluation identity for benchmark/probe use.
-`benchmark_eval_only=True` keeps benchmark.py on the official evaluation path.
-The train-time fields intentionally mirror the official stage-2 image-adapter
-hyper-parameters so `tools/train.py` can still run a local smoke fine-tune when
-needed. `use_fast_build=False` is also intentional here: the auxiliary
-OpenCLIP fast-load path is not part of the official runtime and is not used as
-strict-alignment evidence.
+Evaluation uses the stage-2 image adapter and the original OpenCLIP loader.
 """
 
 _base_ = [
@@ -37,9 +31,9 @@ model = dict(
     pretrained='openai',
     image_size=img_size,
     training_stage='image',
-    reference_root='.refs/AA-CLIP',
-    text_adapter_ckpt='.refs/AA-CLIP/ckpt/joint_text_adapter.pth',
-    image_adapter_ckpt='.refs/AA-CLIP/ckpt/joint_image_adapter_15.pth',
+    reference_root='{{$AACLIP_ROOT:third_party/AA-CLIP}}',
+    text_adapter_ckpt='{{$AACLIP_ROOT:third_party/AA-CLIP}}/ckpt/joint_text_adapter.pth',
+    image_adapter_ckpt='{{$AACLIP_ROOT:third_party/AA-CLIP}}/ckpt/joint_image_adapter_15.pth',
     text_norm_weight=0.1,
     text_adapt_weight=0.1,
     image_adapt_weight=0.1,
@@ -62,7 +56,7 @@ train_dataloader = dict(
     dataset=dict(
         type='AACLIPJsonDataset',
         data_root=data_root,
-        metadata_path='.refs/AA-CLIP/dataset/metadata/MVTec/full-shot.jsonl',
+        metadata_path='{{$AACLIP_ROOT:third_party/AA-CLIP}}/dataset/metadata/MVTec/full-shot.jsonl',
         dataset_name='MVTec',
         img_size=img_size,
         multi_class=True,
@@ -79,7 +73,7 @@ val_dataloader = dict(
     dataset=dict(
         type='AACLIPJsonDataset',
         data_root=data_root,
-        metadata_path='.refs/AA-CLIP/dataset/metadata/MVTec/full-shot.jsonl',
+        metadata_path='{{$AACLIP_ROOT:third_party/AA-CLIP}}/dataset/metadata/MVTec/full-shot.jsonl',
         dataset_name='MVTec',
         img_size=img_size,
         multi_class=True,

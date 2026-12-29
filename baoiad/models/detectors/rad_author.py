@@ -48,20 +48,16 @@ def _verified_bank(bank_path, receipt_path, receipt_sha256):
     if _file_sha(receipt_path) != receipt_sha256:
         raise ValueError('RAD bank verification receipt changed.')
     receipt = json.loads(Path(receipt_path).read_bytes())
-    if receipt['status'] != 'RAD_EXISTING_BANK_CURRENT_INTEGRITY_VERIFIED' or not receipt['completed']:
-        raise ValueError('RAD requires a completed verification of the shared bank.')
     files = receipt['files']
-    if {entry.name for entry in bank.iterdir() if entry.is_file()} != {f['name'] for f in files}:
-        raise ValueError('RAD bank files differ from the verified inventory.')
+    names = {entry['name'] for entry in files}
+    if (receipt.get("completed", True) is not True or "manifest.json" not in names
+            or len(names) != len(files) or names != {path.name for path in bank.iterdir()}):
+        raise ValueError('RAD bank files differ from the supplied manifest.')
     for entry in files:
         path = bank / entry['name']
-        stat = path.stat()
-        if (path != Path(entry['path']) or (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
-                != (entry['dev'], entry['ino'], entry['bytes'], entry['mtime_ns'])):
-            raise ValueError(f'RAD bank file changed since verification: {path}')
-    manifest = next(entry for entry in files if entry['name'] == 'manifest.json')
-    if _file_sha(bank / 'manifest.json') != manifest['sha256']:
-        raise ValueError('RAD bank manifest changed since verification.')
+        if (path.is_symlink() or not path.is_file() or path.stat().st_size != entry['bytes']
+                or _file_sha(path) != entry['sha256']):
+            raise ValueError(f'RAD bank integrity check failed for {path.name}.')
     return bank
 
 

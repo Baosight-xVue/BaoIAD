@@ -190,16 +190,13 @@ def find_config(method):
     """Find the primary config file for a given method name.
 
     Prefers configs with '256' and 'mvtec' in the name and excludes 'unified'
-    and '.bak' variants.
+    and other non-Python files.
     """
     config_dir = os.path.join(ROOT, 'configs', method)
     if not os.path.isdir(config_dir):
         return None
     all_configs = sorted(glob.glob(os.path.join(config_dir, '*.py')))
-    # Filter out unified and bak variants
-    candidates = [c for c in all_configs
-                  if 'unified' not in os.path.basename(c)
-                  and not c.endswith('.bak')]
+    candidates = [c for c in all_configs if 'unified' not in os.path.basename(c)]
 
     preferred_names = _METHOD_CONFIG_PRIORITY.get(method.lower())
     if preferred_names:
@@ -798,7 +795,7 @@ def _run_direct_patchcore_impl(config_path, data_root, category, device,
 
     register_all_modules()
     from baoiad.registry import METRICS, MODELS
-    from baoiad.utils.alignment_probe import set_global_seed
+    from baoiad.utils.training import set_global_seed
 
     cfg = copy.deepcopy(_load_config(config_path) or Config.fromfile(config_path))
     if extra_cfg_options:

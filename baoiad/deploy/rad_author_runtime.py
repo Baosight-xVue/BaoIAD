@@ -15,7 +15,7 @@ from torch import Tensor, nn
 
 from baoiad.checkpoint import load_checkpoint
 from baoiad.deploy.bundle import file_sha256
-from baoiad.models.detectors.rad_author import RADAuthorDetector, _verified_bank
+from baoiad.models.detectors.rad_author import RADAuthorDetector
 from baoiad.registry import MODELS
 
 
@@ -70,10 +70,6 @@ def _portable_bank(directory: Path, receipt: Path, scope: dict) -> Path:
     bank = scope["bank"]
     if file_sha256(receipt) != bank["integrity"]["sha256"]:
         raise ValueError("RAD bank integrity receipt differs from the accepted state.")
-    if directory == Path(bank["manifest"]["path"]).parent:
-        # The existing author receipt binds original device/inode/size/mtime.
-        # Standard export rehashes all bank files before release copying.
-        return _verified_bank(directory, receipt, bank["integrity"]["sha256"])
     if {p.name for p in directory.iterdir()} != set(bank["files"]):
         raise ValueError("Packaged RAD bank file inventory changed.")
     for name, item in bank["files"].items():
@@ -108,12 +104,11 @@ class RADAuthorDeployDetector(RADAuthorDetector):
     """Use the existing author host path with a relocatable, streaming bank."""
 
     def __init__(self, author_source: str, encoder_weights: str,
-                 bank_path: str, bank_receipt: str, scope: str) -> None:
-        # The parent accepts only original bank inodes; this portable variant
-        # verifies copied bytes, then reuses the parent's complete forward.
+                 bank_path: str, bank_receipt: str, scope: str,
+                 scope_sha256: str = SCOPE_SHA256) -> None:
         BaseModel.__init__(self)
         scope_path = Path(scope)
-        if file_sha256(scope_path) != SCOPE_SHA256:
+        if file_sha256(scope_path) != scope_sha256:
             raise ValueError("RAD deployment scope differs from the accepted shared-bank scope.")
         frozen = json.loads(scope_path.read_bytes())
         self.encoder_weights = Path(encoder_weights)

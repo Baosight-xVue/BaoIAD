@@ -34,29 +34,3 @@ written by the author's `save_weights` with
 `python tools/convert_differnet_author_checkpoint.py <author_weights.pt> <bao_checkpoint.pth>`.
 The converter regenerates the fixed layer permutations with the author's
 per-block seeds. Load the result with `tools/test.py` and the author config.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9461±0.0014 | 0.7366±0.0005 | 0.2333±0.0028 | 0.0000±0.0000 | 0.0000±0.0000 | 0.0000±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.8947 | 0.8038 | 0.8698 | 0.1077 | 0.9026 | 0.0620 | 0.2325 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 627.49 | 1.6 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/differnet.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

@@ -28,29 +28,3 @@ passing image scores and pixel maps to the evaluator. The author config reports
 image and pixel AUROC and PRO at the author's one-decimal percentage precision,
 expressed on BaoIAD's 0–1 scale. Its PRO uses ascending thresholds, strict
 FPR < 0.30 and min–max normalization over the retained points.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9832±0.0003 | 0.9784±0.0021 | 0.9275±0.0063 | 0.5423±0.0277 | 0.0000±0.0000 | 0.0000±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.9733 | 0.9826 | 0.9392 | 0.4608 | 0.9779 | 0.4214 | 0.9067 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 14.89 | 67.1 | 256 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/uninet.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

@@ -2,7 +2,7 @@
 
 BaoIAD 1.2.0 提供 37 种基础方法和 14 种可选适配方法。部署目录涵盖全部 51 种方法，论文评估其中 49 种，未包含 DFM 和 VLM-AD。 `python tools/benchmark.py --methods all` 仅选择基础清单中的方法。
 
-方法细节见 [`configs/`](../../configs/) 下的配置 README；实现溯源与可复现性记录见 [`docs/alignment/`](../alignment/)。
+方法细节见 [`configs/`](../../configs/) 下的配置 README。
 
 本发布在 Python 3.10 和 3.12 上验证。核心安装使用 `mmcv-lite>=2.0`、`mmengine>=0.10` 和 `torch>=2.0`；对外声明 GPU 支持前，须另行验证目标 CUDA 构建。
 

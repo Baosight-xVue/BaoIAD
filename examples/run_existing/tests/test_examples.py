@@ -17,7 +17,7 @@ def load_script(name: str):
     return module
 
 
-def test_deployment_replay_passes_and_intentional_change_fails(tmp_path):
+def test_deployment_comparison_passes_and_intentional_change_fails(tmp_path):
     module = load_script("deployment_regression")
     args = module.parser().parse_args(["--output-dir", str(tmp_path)])
 
@@ -27,6 +27,7 @@ def test_deployment_replay_passes_and_intentional_change_fails(tmp_path):
     negative = result["intentional_negative"]["comparison"]
     assert negative["all_within_tolerance"] is False
     assert negative["fields"]["pred_score"]["within_tolerance"] == 0
+    assert negative["fields"]["pred_anomaly_map"]["within_tolerance"] == 1
     assert (tmp_path / "deployment-regression.json").is_file()
 
 

@@ -1,7 +1,6 @@
 """PyramidFlow: High-Resolution Defect Contrastive Localization using Pyramid Normalizing Flow.
 
-Best-effort strict alignment is currently guided by the CVPR 2023 paper,
-supplementary material, and the local ADer proxy implementation.
+Based on the CVPR 2023 paper, its supplementary material and the ADer implementation.
 
 Key components:
     - Pyramid normalizing flows with coupling blocks and volume normalization

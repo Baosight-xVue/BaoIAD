@@ -32,31 +32,3 @@ seed. Pass one category via `train_dataloader.dataset.cls_names` to
 `tools/train.py`. For scoring, pass its fitted checkpoint to `tools/test.py`
 with the matching `test_dataloader.dataset.cls_names`. The test CLI uses
 BaoIAD's evaluator by default.
-
-
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9589±0.0000 | 0.9773±0.0000 | 0.9323±0.0000 | 0.4651±0.0000 | 0.0000±0.0000 | 0.0000±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.8812 | 0.9837 | 0.8675 | 0.3515 | 0.8893 | 0.2951 | 0.8712 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 6.49 | 154.2 | 256 | tensor |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/padim.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

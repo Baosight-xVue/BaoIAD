@@ -3,13 +3,13 @@
 _base_ = ['./anomalydino_vitb14_448_mvtec_strict.py']
 
 custom_imports = dict(imports=['baoiad.registration', 'baoiad.models.detectors.anomalydino_author'])
-author_source = '.refs/AnomalyDINO'
+author_source = 'third_party/AnomalyDINO'
 source_variant = 'anomalydino-author-b9d1c26-vits14-agnostic-k1'
 inference_only = True
 benchmark_eval_only = True
 model = dict(
     _delete_=True, type='AnomalyDINOAuthorDetector', model_name='dinov2_vits14',
-    author_source=author_source, backbone_source='.refs/dinov2', backbone_weights='',
+    author_source=author_source, backbone_source='third_party/dinov2', backbone_weights='',
 )
 test_dataloader = dict(
     num_workers=0, persistent_workers=False,

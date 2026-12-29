@@ -15,29 +15,3 @@ GLASS generates anomalies via global attention-based Perlin noise masks and DTD 
 |--------|-------------|
 | [`glass_wrn50_288_mvtec_strict.py`](glass_wrn50_288_mvtec_strict.py) | MVTec AD reference configuration |
 | [`glass_wrn50_288_visa.py`](glass_wrn50_288_visa.py) | VisA |
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9982±0.0004 | 0.9885±0.0055 | 0.9674±0.0002 | 0.7632±0.0018 | 0.1882±0.0397 | 0.1221±0.0674 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.6632 | 0.8478 | 0.7618 | 0.1166 | 0.7274 | 0.0675 | 0.4764 | 12/12 |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 14.42 | 69.4 | 288 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/glass.md) · Original assessment: **partially verified**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->

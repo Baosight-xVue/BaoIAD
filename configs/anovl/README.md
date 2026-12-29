@@ -37,29 +37,3 @@ trapezoidal PR area (`image_aupr`), plus pixel AUROC, maximum F1, AP and
 AUPRO. The evaluator retains the native heatmap grid and uses the author
 PRO sweep over 200 steps with FPR strictly below 0.30. Outputs use the
 0–1 scale. The author tables round percentages to one decimal place.
-
-<!-- BaoIAD repo-local evidence: start -->
-
-### MVTec AD result summary
-
-| #cat | img mean±std | pxl mean±std | AUPRO mean±std | AUPIMO mean±std | iECE mean±std | pECE mean±std |
-|---|---|---|---|---|---|---|
-| 15 | 0.9216±0.0000 | 0.8985±0.0012 | 0.7757±0.0007 | 0.3233±0.0173 | 0.2372±0.0000 | 0.4500±0.0000 |
-
-### VisA result summary
-
-| img_AUROC | pxl_AUROC | img_F1max | pxl_F1max | img_AP | pxl_AP | AUPRO | cats |
-|---|---|---|---|---|---|---|---|
-| 0.7884 | 0.8775 | 0.7975 | 0.1482 | 0.8155 | 0.1004 | 0.6693 | agg |
-
-### Speed summary
-
-| avg_ms_per_img | fps | img_size | forward_mode |
-|---|---|---|---|
-| 117.48 | 8.5 | 240 | predict |
-
-### Alignment note
-
-[Core benchmark notes](../../docs/alignment/anovl.md) · Original assessment: **historical evidence**. The tables above summarize earlier runs. For the paper settings, see [reproduction results](../../results/reproduction.csv).
-
-<!-- BaoIAD repo-local evidence: end -->
