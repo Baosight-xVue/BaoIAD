@@ -283,6 +283,8 @@ def benchmark_one(method, data_root, device, warmup=10, runs=100):
         'warmup': warmup,
         'runs': runs,
         'forward_mode': forward_mode,
+        'scope': 'forward_only',
+        'state_policy': 'synthetic_banks_when_required',
     }
     print(f"  >> {avg_ms:.2f} ± {std_ms:.2f} ms/img  |  {fps:.1f} FPS  [{forward_mode}]")
     return result

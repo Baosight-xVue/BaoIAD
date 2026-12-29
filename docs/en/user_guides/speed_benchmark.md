@@ -2,6 +2,8 @@
 
 BaoIAD provides `tools/benchmark_speed.py` to measure per-image inference latency for one or more methods using real MVTec AD test images. For each method it loads the model, picks one normal and one anomalous image per MVTec category, runs a warmup phase, then times repeated forward passes.
 
+This utility times forward calls. Its JSON identifies the timing scope and synthetic bank policy. For trained model latency, use [deployment benchmarking](deployment.md) with a verified bundle.
+
 ## Quick Start
 
 ```bash

@@ -48,3 +48,11 @@ python tools/check_method_inventory.py
 `check_install.py` 不需要也不接受 `--trusted-checkpoint`，因为它不会加载 checkpoint。只有在 `train.py`、`test.py` 或 `benchmark.py` 中使用经过可信来源和完整性校验的旧式 pickle checkpoint 时，才应显式传入该参数；反序列化可能执行任意代码。应优先使用可安全加载的 checkpoint 格式以及默认的受限策略。
 
 所有受支持的 PyTorch 版本都会以受限方式加载仅含 tensor 的 `.pth` 和 `.safetensors`。PyTorch 2.6 及以上还可通过窄化的 safe-globals 清单恢复 BaoIAD 已知的 MMEngine `HistoryBuffer` 元数据。在 PyTorch 2.0–2.5 上，默认会拒绝含该元数据的标准 MMEngine resume/evaluation checkpoint；独立核验来源和完整性后，应优先迁移到 PyTorch 2.6 及以上，否则才可对该文件显式使用 `--trusted-checkpoint`。
+
+## 数据与可选依赖
+
+以 MVTec AD 为例，数据根目录下每个类别包含 `train/good`、`test/good`、`test/<缺陷类型>` 和 `ground_truth/<缺陷类型>`。训练前核对掩码文件名和图像能否对应。RGB/XYZ 等额外输入需使用匹配的数据集类。
+
+- [数据集准备](../en/user_guides/prepare_dataset.md)
+- [算法依赖、特征库及特殊训练入口](../en/user_guides/method_caveats.md)
+- [命令行参数](../en/user_guides/cli_reference.md)

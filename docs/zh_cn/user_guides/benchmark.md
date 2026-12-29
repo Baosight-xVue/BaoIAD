@@ -22,3 +22,15 @@ python tools/benchmark.py --protocol author-reference \
 | `--timeout` | `3600` | 每次（方法, 类别）运行的超时秒数 |
 
 `--methods all` 指九个家族的 37 种基础方法。示例使用作者协议，其中部分配置使用测试集进行验证。独立选轮次时请另划验证集。
+
+## 推理耗时
+
+```bash
+python tools/benchmark_speed.py --methods patchcore,rd --gpu 0 --data-root data/mvtec_ad --output work_dirs/speed.json
+```
+
+该工具仅计时前向调用。部分算法使用模拟特征库，输出中的 `state_policy` 表示这一策略，`forward_mode` 记录调用方式。测量已训练模型的部署耗时应使用已核验的部署包和 `baoiad benchmark`。详见[速度测试参数](../../en/user_guides/speed_benchmark.md)。
+
+## 评价结果
+
+先核对类别、图像数量和选模方式，再比较图像级和像素级指标。计算 AU-PRO 时还需核对假阳性率积分上限。各方法核验过的字段见[结果说明](../../../results/README.md)，指标定义见[评价指南](../../en/user_guides/evaluate_results.md)。

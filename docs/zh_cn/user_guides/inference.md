@@ -30,3 +30,13 @@ runner.test()
 |------|------|------|
 | `pred_score` | float | 预测异常分数（越高越异常） |
 | `pred_anomaly_map` | Tensor (1, H, W) | 预测像素级异常图 |
+
+## 保存异常图
+
+在测试配置中开启 `ADVisualizationHook`，将图像、掩码和异常图保存到工作目录。使用已有的预测张量时可以直接调用 `ADVisualizer`。参见[可视化参数与示例](../../en/user_guides/visualization.md)。
+
+```python
+default_hooks = dict(
+    visualization=dict(type='ADVisualizationHook', enable=True),
+)
+```

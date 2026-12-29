@@ -1,6 +1,6 @@
 # Visualization
 
-BaoIAD provides visualization tools for anomaly detection results: an automatic hook for test-time visualization and standalone scripts for generating paper-quality figures.
+Use the visualization hook during testing or call the visualizer directly on predictions.
 
 ## ADVisualizationHook
 
