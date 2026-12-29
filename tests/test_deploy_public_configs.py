@@ -51,3 +51,23 @@ def test_rad_bank_is_portable_and_detects_changed_bytes(tmp_path):
     (folder / "bank.bin").write_bytes(b"321")
     with pytest.raises(ValueError, match="integrity"):
         _verified_bank(folder, manifest, checksum)
+
+
+def test_saaplus_category_order_and_unique_images(tmp_path):
+    from types import SimpleNamespace
+    from baoiad.deploy.saaplus_author_runtime import SAAPlusAuthorCohortDeployDetector
+
+    detector = SimpleNamespace(dataset="mvtec", grounding_digest="a" * 64)
+    samples = []
+    for name in ["second.png", "first.png"]:
+        image = tmp_path / name
+        image.write_bytes(name.encode())
+        samples.append(SimpleNamespace(img_path=image, cls_name="bottle", gt_mask_path=None, gt_label=0))
+    query = SAAPlusAuthorCohortDeployDetector._query
+    assert [Path(row["image"]).name for row in query(detector, samples)["rows"]] == [
+        "second.png", "first.png"]
+    with pytest.raises(ValueError, match="Duplicate"):
+        query(detector, samples + [samples[0]])
+    samples[1].cls_name = "cable"
+    with pytest.raises(ValueError, match="one category"):
+        query(detector, samples)

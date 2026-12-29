@@ -89,7 +89,7 @@ markers = [
     "network: tests that require external network access",
     "gpu: tests that require a real GPU or accelerator runtime",
     "slow: tests intentionally excluded from the fail-fast pull-request lane",
-    "optional: tests that require an optional dependency group or release-excluded research tool",
+    "optional: tests that require an optional dependency group",
 ]
 
 [tool.setuptools.package-data]
