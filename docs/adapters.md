@@ -1,53 +1,55 @@
-# Optional Anomalib adapters
+# Optional adapters
 
-Import `baoiad.adapters` to register 14 additional detectors. Their configurations live in [configs](../configs). The core benchmark inventory remains independent of this extension.
+Choose a configuration from the [English](en/model_zoo.md) or [Chinese](zh_cn/model_zoo.md) model index. Each method page lists the required weights, data layout and outputs. The 14 adapters run by configuration path. The benchmark option `--methods all` selects only the core methods.
 
-The numerical dependency is Anomalib 0cc8e6331a2a667fdb286b981d335393dc846383. BaoIAD handles registry construction, MMEngine preprocessing, loss/optimization, statistical fitting loops, prediction data samples, checkpoints and evaluation. Neither Anomalib Engine nor Lightning model objects are instantiated by adapters. The package may transitively import Lightning through upstream modules.
+## Installation
 
-## Configurations
+From the repository root, install the adapters in a separate environment.
 
-| Task | Configuration directories |
-| --- | --- |
-| Feature fitting and retrieval | [FRE](../configs/fre), [MH-PatchCore](../configs/mhpatchcore), [RAD](../configs/rad), [SuperADD](../configs/superadd) |
-| Teacher–student and flow models | [STFPM](../configs/stfpm), [CS-Flow](../configs/csflow), [PatchFlow](../configs/patchflow) |
-| Transformer models | [INP-Former](../configs/inpformer), [GeneralAD](../configs/generalad), [L2BT](../configs/l2bt), [FoundAD](../configs/foundad) |
-| Multimodal and foundation models | [CFM](../configs/cfm), [AnomalyVFM](../configs/anomalyvfm), [VLM-AD](../configs/vlmad) |
+```bash
+python -m pip install -e ".[adapters]"
+```
 
-## Install and execution
+For local [VLM-AD](../configs/vlmad/README.md) inference, install `.[adapters,local-vlm]` instead.
 
-Install the optional `adapters` extra in an independent environment, or use the pinned local source on PYTHONPATH. The tested versions are torch 2.10.0, torchvision 0.25.0, timm 1.0.22 and MMEngine 0.10.7. Weights must be locally cached and hashed before execution. `TIMM_USE_OLD_CACHE=1` permits the original official URL assets in TORCH_HOME; HF_HUB_OFFLINE=1 forbids network fallback during numerical runs.
+BaoIAD uses model components from [Anomalib at 0cc8e633](https://github.com/open-edge-platform/anomalib/tree/0cc8e6331a2a667fdb286b981d335393dc846383/src/anomalib/models/image). [Registration](../baoiad/adapters.py) makes the detectors available to MMEngine, which runs training, fitting and evaluation. You do not need to start an Anomalib Engine.
 
-Trainable configurations under configs use native MMEngine loss/train_step. Statistical methods use `python tools/fit.py configs/mhpatchcore/mhpatchcore.py --work-dir work_dirs/mhpatchcore --data-root data/mvtec_ad`. This entrypoint selects FitRunner: ordinary Runner.train requires an optimizer, which is intentionally absent for statistical fitting. The model owns fit_stage and requires every fitting pass before scoring. Mid-pass transient accumulator checkpoints are rejected.
+Prepare the [local weights and source files](assets.md) for the configuration you choose. For timm models that use the original release URLs, `TIMM_USE_OLD_CACHE=1` selects the Torch cache under `TORCH_HOME`. Set `HF_HUB_OFFLINE=1` to use only locally cached Hugging Face files.
 
-## Convert a CS-Flow 768 checkpoint
+## Running a configuration
 
-Use `tools/convert_csflow_author_checkpoint.py` with the original graph archive,
-its receipt SHA-256, the pinned author checkout and the EfficientNet-B5 release
-weights. The converter requires trusted loading for the legacy source archive
-and verifies the tensor mapping and fixed permutations. Its output contains a
-tensor state dictionary and provenance metadata.
+Pass `--work-dir` to each command. The default configurations for STFPM, CS-Flow, FRE (autoencoder), INP-Former, L2BT, GeneralAD, FoundAD, PatchFlow and AnomalyVFM disable validation but inherit an evaluator from the dataset. Add `--cfg-options val_evaluator=None` to `tools/train.py` or `tools/test.py` for these configurations. This leaves the test evaluator in place.
 
-Pass the converted file to `tools/test.py` with
-`configs/csflow/csflow_author_768.py`. Set
-`model.author_backbone_weights` to the bound B5 weights and
-`test_dataloader.dataset.cls_names` to the checkpoint's category. The converted
-file loads through the default safe checkpoint policy.
+### Training and fitting
 
-The original 768 px config reports image AUROC for the category and for each
-defect type against that category's normal images. Its localization heatmaps
-remain available for inspection.
+[STFPM](../configs/stfpm/README.md) trains a student network. Its reference configuration expects MVTec AD under `data/mvtec_ad` by default.
 
-## Scope and score semantics
+```bash
+python tools/train.py configs/stfpm/stfpm.py --protocol author-reference --work-dir work_dirs/stfpm --cfg-options val_evaluator=None
+```
 
-- FRE has two variants: the Anomalib tied autoencoder and the paper-shaped full-image PCA fit. Neither variant is DFM's FRE score option; the PCA variant is not an additional method.
-- CS-Flow implements Cross-Scale Flow.
-- MHPatchCore performs PCA, covariance whitening, then memory coreset fitting.
-- CFM requires paired RGB/organized-XYZ input. The native paired dataset, transforms and preprocessor enforce matching stems, aligned geometry, real floating-point XYZ and batch size 1. Verify the 3D dataset and weight files before use.
-- FoundAD pools support images from multiple classes. Set `fewshot_manifest` to a JSON list of the selected training samples.
-- RAD requires a predetermined shared multi-category normal bank.
-- SuperADD fits a memory bank without gradient updates.
-- VLM-AD is Anomalib's VLM prompting utility, not an independently published method. A local supported backend emits binary judgments and explanations, without continuous anomaly probabilities or pixel maps.
+[MH-PatchCore](../configs/mhpatchcore/README.md) fits PCA, estimates the covariance and builds a memory bank in three passes over normal images. Run all three with one command.
 
-## Verification
+```bash
+python tools/fit.py configs/mhpatchcore/mhpatchcore.py --work-dir work_dirs/mhpatchcore --data-root data/mvtec_ad
+```
 
-Keep the original score direction and normalization. For gradient-based methods, verify that the intended parameters receive gradients and that frozen parameters remain unchanged. For statistical methods, complete every fitting stage before scoring. In both cases compare the outputs before and after checkpoint reload on the same images. Unit tests with synthetic inputs exercise the adapter interface. See [reproduction results](../results/reproduction.csv) for the comparisons made with reference implementations.
+The fitting runner saves `work_dirs/mhpatchcore/fitted.pth` and evaluates the test set. To resume a fit, pass a checkpoint saved between passes to `--checkpoint`.
+
+### Evaluation and deployment
+
+Use [tools/test.py](../tools/test.py) for evaluation configurations with a test loader. For example, after caching the [AnomalyVFM weights](../configs/anomalyvfm/README.md), run
+
+```bash
+python tools/test.py configs/anomalyvfm/anomalyvfm.py --work-dir work_dirs/anomalyvfm --cfg-options val_evaluator=None
+```
+
+For configurations with `FitLoop`, use the evaluation step in `tools/fit.py`.
+
+Configurations ending in `_deploy.py` describe inference with existing weights or fitted state. Check the method page for the category, input resolution and scoring code that go with those weights. The [deployment guide](en/user_guides/deployment.md) explains how to export a component and compare predictions with the native model.
+
+### Convert a CS-Flow 768 checkpoint
+
+Run the [checkpoint converter](../tools/convert_csflow_author_checkpoint.py) with the authors' graph archive, its SHA-256, the matching source checkout, EfficientNet-B5 weights and category. Only pass `--trusted-checkpoint` after verifying the archive's provenance. The converter checks the hashes, tensor mapping and fixed permutations.
+
+Pass the converted file to `tools/test.py` with the [768 px configuration](../configs/csflow/csflow_author_768.py). Set `model.author_backbone_weights` to the same B5 weights and `test_dataloader.dataset.cls_names` to the checkpoint's category. The evaluator reports image AUROC for the category and for each defect type against the category's normal images.

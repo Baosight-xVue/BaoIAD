@@ -14,21 +14,9 @@ Run `python tools/benchmark.py --protocol author-reference --data_root data/mvte
 
 BaoIAD uses MMEngine's hierarchical config system with `_base_` inheritance. A typical method config is only a `model` definition — everything else (dataset, schedule, runtime) comes from base configs. See [Config System](user_guides/config.md) for details.
 
-## Core method families
+## Choosing a method
 
-| Family | Methods |
-|--------|---------|
-| Feature-memory / density | PatchCore, PaDiM, DFM, DFKDE |
-| Knowledge distillation | RD, RD++, EfficientAD, AST, DeSTSeg |
-| Normalizing flow | FastFlow, CFlow, DifferNet, PyramidFlow, U-Flow |
-| Reconstruction / ViT | UniAD, Dinomaly, ViTAD, MemSeg, GANomaly |
-| Self-supervised synthesis | DRAEM, GLASS, DSR, CutPaste, NSA |
-| Discriminative | SimpleNet, SuperSimpleNet, CFA |
-| Vision-language / foundation | WinCLIP, AnomalyCLIP, AnoVL, MuSc, SAA+, AdaCLIP, AACLIP |
-| Few-shot / registration | RegAD, AnomalyDINO |
-| Hybrid / unified | UniNet |
-
-The core benchmark inventory is in [`baoiad/method_inventory.py`](../../baoiad/method_inventory.py).
+The [model zoo](model_zoo.md) links each method to its configuration files and scoring rules. `--methods all` selects the 37 methods in the [core inventory](../../baoiad/method_inventory.py). Run [optional adapters](../adapters.md) by configuration path.
 
 ## Architecture Overview
 

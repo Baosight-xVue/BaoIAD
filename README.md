@@ -6,7 +6,7 @@ BaoIAD extends MMEngine to accommodate each method’s training schedule, statis
 
 ## Methods and results
 
-BaoIAD 1.2.0 provides 37 core methods and 14 optional adapters. The deployment catalog covers all 51 methods. The paper evaluates 49, excluding DFM and VLM-AD. The `--methods all` option in `tools/benchmark.py` selects the [core method list](docs/en/model_zoo.md). See the [adapter guide](docs/adapters.md) for the other methods.
+The [model zoo](docs/en/model_zoo.md) lists 37 core methods and 14 [optional adapters](docs/adapters.md). `tools/benchmark.py --methods all` selects the 37 core methods. The deployment catalog covers all 51 methods. The paper evaluates 49, excluding DFM and VLM-AD.
 
 - [Reproduction results](results/reproduction.csv) list the settings, comparable metrics and outputs checked for each method. The table distinguishes unverified fields from measured results.
 - [Deployment results](results/deployment.csv) cover six formats on every test image in one selected category per method. All 294 combinations meet the specified tolerances. In 225, the checked outputs match bit for bit. See the [field guide](results/README.md) for the exported components, host processing and reuse of outputs.

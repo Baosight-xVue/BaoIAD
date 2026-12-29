@@ -6,7 +6,7 @@ BaoIAD 基于 MMEngine，将不同方法的训练、统计拟合和异常评分�
 
 ## 方法与验证结果
 
-BaoIAD 1.2.0 提供 37 种基础方法和 14 种可选适配方法。部署目录涵盖全部 51 种方法，论文评估其中 49 种，未包含 DFM 和 VLM-AD。 `tools/benchmark.py --methods all` 选择[基础方法清单](docs/zh_cn/model_zoo.md)。其余方法见[可选适配说明](docs/adapters.md)。
+[模型库](docs/zh_cn/model_zoo.md)收录 37 种基础方法和 14 种[可选适配方法](docs/adapters.md)。`tools/benchmark.py --methods all` 选择其中的 37 种基础方法。部署目录涵盖全部 51 种方法。论文评估其中 49 种，未包含 DFM 和 VLM-AD。
 
 - [复现结果](results/reproduction.csv) 按方法列出评估设置、同状态指标和逐位核验字段。未核验的字段单独标注。
 - [部署结果](results/deployment.csv) 记录每种方法在一个类别全部测试图像上的六种格式核验。294 个组合的指定输出均通过容差检查，其中 225 个逐位一致。各组合的导出组件、宿主端处理及复用情况见[字段说明](results/README.md)。

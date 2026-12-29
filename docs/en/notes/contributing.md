@@ -2,24 +2,15 @@
 
 ## How to Add a New Method
 
-Adding a new method to BaoIAD involves several steps. Follow this checklist to ensure completeness.
+1. Register the detector in `MODELS` and add its configuration files under `configs/<method>/`.
 
-### Checklist
+2. Add a `MethodEntry` to [the core inventory](../../../baoiad/method_inventory.py) or to `ADAPTER_METHODS` in the [deployment catalog](../../../baoiad/deploy/catalog.py). Include the identifier, display name, family, configuration paths and README path.
 
-1. **Implement the detector** — Create a new detector module under `baoiad/models/detectors/` and register it with the `MODELS` registry in `baoiad/registry.py`.
+3. Link every configuration from `configs/<method>/README.md`. Cite the paper where applicable and the implementation you use. For adapters, link the Anomalib source at the revision in `pyproject.toml`. Describe inputs, required weights, training or fitting, and how to interpret the outputs.
 
-2. **Create configs** — Add config files under `configs/<method>/`:
-   - `configs/<method>/<method>_<backbone>_<resolution>_mvtec_strict.py` — MVTec AD strict config
-   - `configs/<method>/<method>_<backbone>_<resolution>_visa.py` — VisA unified config
-   - `configs/<method>/README.md` — Config README (see requirements below)
+4. Update the [English](../model_zoo.md) and [Chinese](../../zh_cn/model_zoo.md) model indexes in the same order. Link the method name to its README and list the core inventory configurations or all adapter configurations. When adding a method, update the expected counts and run `python -S tools/check_method_inventory.py`.
 
-3. **Update `baoiad/method_inventory.py`** — Add a `MethodEntry` to the `METHODS` tuple with the correct slug, display name, family, config paths, and README path.
-
-4. Document preprocessing, training and scoring in the method README.
-
-5. **Add tests** — Add unit tests under `tests/` covering the new detector's forward pass, loss computation, and any custom components.
-
-6. **Update documentation** — Update relevant docs pages (method zoo, FAQ, etc.) to reflect the new method.
+5. Add tests for the detector's forward pass, loss or fitting procedure, and custom components.
 
 ## Code Style and Conventions
 
